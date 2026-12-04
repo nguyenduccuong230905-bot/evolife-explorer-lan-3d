@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Phiếu Theo Dõi Tiến Độ ĐACN - EvoLife Explorer</title>
+  <style>
+    @page {
+      size: A4;
+      margin: 2cm 2cm 2cm 3cm;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Times New Roman', serif;
+      font-size: 13pt;
+      line-height: 1.5;
+      color: #000;
+      background: #fff;
+      padding: 2cm 2cm 2cm 3cm;
+    }
+
+    .header-block { text-align: center; margin-bottom: 20px; }
+    .header-top { display: flex; justify-content: space-between; font-size: 12pt; margin-bottom: 5px; }
+    .header-top .left { text-align: center; }
+    .header-top .right { text-align: center; }
+    .header-line { font-weight: bold; text-decoration: underline; }
+
+    h1 {
+      text-align: center;
+      font-size: 16pt;
+      font-weight: bold;
+      margin: 25px 0 20px;
+      text-transform: uppercase;
+    }
+    h2 {
+      font-size: 13pt;
+      font-weight: bold;
+      margin: 18px 0 10px;
+      text-transform: uppercase;
+    }
+
+    .info-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 15px;
+    }
+    .info-table td {
+      padding: 5px 8px;
+      font-size: 13pt;
+      vertical-align: top;
+    }
+    .info-table .label {
+      font-weight: bold;
+      width: 220px;
+      white-space: nowrap;
+    }
+    .info-table .dotted {
+      border-bottom: 1px dotted #666;
+    }
+
+    table.main {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 10px 0 15px;
+      font-size: 11pt;
+    }
+    table.main th, table.main td {
+      border: 1px solid #000;
+      padding: 5px 6px;
+      vertical-align: top;
+    }
+    table.main th {
+      background: #f0f0f0;
+      font-weight: bold;
+      text-align: center;
+      font-size: 11pt;
+    }
+    table.main td.center { text-align: center; }
+
+    .sign-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 30px;
+    }
+    .sign-table td {
+      width: 50%;
+      text-align: center;
+      padding: 8px;
+      vertical-align: top;
+      font-size: 13pt;
+    }
+    .sign-table .sign-title { font-weight: bold; font-style: italic; }
+    .sign-space { height: 80px; }
+
+    .note {
+      font-style: italic;
+      font-size: 11pt;
+      margin-top: 15px;
+      color: #333;
+    }
+
+    .page-break { page-break-before: always; }
+
+    @media print {
+      body { padding: 0; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header-block">
+  <table style="width:100%; border:none;">
+    <tr>
+      <td style="text-align:center; width:50%; border:none; font-size:12pt;">
+        BỘ GIÁO DỤC VÀ ĐÀO TẠO<br>
+        <b>TRƯỜNG ĐẠI HỌC ........................</b><br>
+        <b>KHOA CÔNG NGHỆ THÔNG TIN</b>
+      </td>
+      <td style="text-align:center; width:50%; border:none; font-size:12pt;">
+        CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM<br>
+        <b>Độc lập – Tự do – Hạnh phúc</b><br>
+        <span style="font-size:11pt;">─────────────────</span>
+      </td>
+    </tr>
+  </table>
+</div>
+
+<h1>PHIẾU THEO DÕI TIẾN ĐỘ<br>THỰC HIỆN ĐỒ ÁN CHUYÊN NGÀNH</h1>
+
+<!-- THÔNG TIN CHUNG -->
+<h2>I. Thông tin chung</h2>
+<table class="info-table">
+  <tr>
+    <td class="label">Tên đề tài:</td>
+    <td>Website giáo dục tiến hóa sinh vật 3D tương tác – EvoLife Explorer</td>
+  </tr>
+  <tr>
+    <td class="label">Sinh viên thực hiện:</td>
+    <td class="dotted">..................................................................</td>
+  </tr>
+  <tr>
+    <td class="label">MSSV:</td>
+    <td class="dotted">..................................................................</td>
+  </tr>
+  <tr>
+    <td class="label">Lớp:</td>
+    <td class="dotted">..................................................................</td>
+  </tr>
+  <tr>
+    <td class="label">Giảng viên hướng dẫn:</td>
+    <td class="dotted">..................................................................</td>
+  </tr>
+  <tr>
+    <td class="label">Thời gian thực hiện:</td>
+    <td>Từ ......../......../2026 &nbsp;&nbsp; đến &nbsp;&nbsp; ......../......../2026</td>
+  </tr>
+</table>
+
+<!-- BẢNG THEO DÕI TIẾN ĐỘ -->
+<h2>II. Bảng theo dõi tiến độ chi tiết</h2>
+<table class="main">
+  <thead>
+    <tr>
+      <th style="width:40px;">Tuần</th>
+      <th style="width:220px;">Nội dung công việc</th>
+      <th style="width:180px;">Sản phẩm / Kết quả</th>
+      <th style="width:45px;">Tiến độ</th>
+      <th style="width:120px;">Nhận xét GVHD</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td class="center">1</td>
+      <td>Tìm hiểu đề tài, nghiên cứu yêu cầu. Xác định phạm vi, mục tiêu, đối tượng sử dụng.</td>
+      <td>Bản đề cương sơ bộ</td>
+      <td class="center">5%</td>
+      <td></td>
+    </tr>
+    <tr>
+      <td class="center">2</td>
+      <td>Nghiên cứu công nghệ: React.js, Three.js, React Three Fiber, Node.js, Express, MySQL.</td>
+      <td>Tài liệu tổng hợp công nghệ</td>
+      <td class="center">10%</td>
+      <td></td>
+    </tr>
+    <tr>
+      <td class="center">3</td>
+      <td>Thiết kế kiến trúc Client-Server. Thiết kế sơ đồ ERD (4 bảng), Use Case tổng quát.</td>
+      <td>Sơ đồ kiến trúc, ERD, Use Case</td>
+      <td class="center">15%</td>
+      <td></td>
+    </tr>
+    <tr>
+      <td class="center">4</td>
+      <td>Khởi tạo project Vite + React. Xây dựng cấu trúc thư mục frontend và backend.</td>
+      <td>Source code khung dự án</td>
+      <td class="center">20%</td>
+      <td></td>
+    </tr>
+    <tr>
+      <td class="center">5</td>
+      <td>Xây dựng Landing Page, màn hình Login/Register. Tích hợp JWT Authentication, bcrypt.</td>
+      <td>Giao diện đăng nhập hoạt động</td>
+      <td class="center">28%</td>
+      <td></td>
+    </tr>
+    <tr>
+      <td class="center">6</td>
+      <td>Xây dựng Globe 3D (Địa cầu tương tác). Load mô hình sinh vật .glb theo 5 kỷ nguyên.</td>
+      <td>Địa cầu 3D hiển thị sinh vật</td>
+      <td class="center">35%</td>
+      <td></td>
+    </tr>
+    <tr>
+      <td class="center">7</td>
+      <td>Xây dựng GroundEnvironment (khám phá mặt đất 3D). Tích hợp CreatureInfoPanel hiển thị thông tin.</td>
+      <td>Giao diện khám phá 3D hoạt động</td>
+      <td class="center">42%</td>
+      <td></td>
+    </tr>
+    <tr>
+      <td class="center">8</td>
+      <td>Xây dựng database MySQL (Evo_base): bảng users, user_progress. Kết nối backend API lưu tiến trình.</td>
+      <td>API đăng ký, đăng nhập, lưu progress</td>
+      <td class="center">50%</td>
+      <td></td>
+    </tr>
+    <tr>
+      <td class="center">9</td>
+      <td>Xây dựng Quiz System: chế độ Mixup và Rush Hour. Nạp 549+ câu hỏi vào bảng quiz_questions và quiz_options.</td>
+      <td>Quiz hoạt động, tính điểm tự động</td>
+      <td class="center">58%</td>
+      <td></td>
+    </tr>
+    <tr>
+      <td class="center">10</td>
+      <td>Xây dựng Store, Inventory. Hệ thống điểm Tiến Hóa, mở khóa sinh vật VIP (6 sinh vật).</td>
+      <td>Cửa hàng + Túi đồ hoạt động</td>
+      <td class="center">65%</td>
+      <td></td>
+    </tr>
+    <tr>
+      <td class="center">11</td>
+      <td>Xây dựng Battle System: PvP, PvE, Auto Battle. Chỉ số RPG (HP, ATK, DEF, CRIT). Hiệu ứng VFX.</td>
+      <td>Chiến đấu realtime hoạt động</td>
+      <td class="center">75%</td>
+      <td></td>
+    </tr>
+    <tr>
+      <td class="center">12</td>
+      <td>Tích hợp Passive Skills, Active Skills cho 6 sinh vật VIP và T-Rex. Energy System, hiệu ứng chiêu thức.</td>
+      <td>Hệ thống kỹ năng đặc biệt hoạt động</td>
+      <td class="center">82%</td>
+      <td></td>
+    </tr>
+    <tr>
+      <td class="center">13</td>
+      <td>Xây dựng Admin Dashboard: thống kê tổng quan, quản lý user (CRUD), quiz analytics.</td>
+      <td>Admin Dashboard hoạt động</td>
+      <td class="center">88%</td>
+      <td></td>
+    </tr>
+    <tr>
+      <td class="center">14</td>
+      <td>Kiểm thử toàn bộ chức năng. Sửa lỗi (bug fixing). Tối ưu hiệu năng render 3D.</td>
+      <td>Báo cáo kiểm thử, hệ thống ổn định</td>
+      <td class="center">95%</td>
+      <td></td>
+    </tr>
+    <tr>
+      <td class="center">15</td>
+      <td>Hoàn thiện báo cáo đồ án (~52 trang). Quay video demo. Chuẩn bị slide bảo vệ.</td>
+      <td>Báo cáo + Video + Slide hoàn chỉnh</td>
+      <td class="center">100%</td>
+      <td></td>
+    </tr>
+  </tbody>
+</table>
+
+<!-- TỔNG HỢP CÔNG NGHỆ -->
+<div class="page-break"></div>
+<h2>III. Công nghệ sử dụng</h2>
+<table class="main">
+  <thead>
+    <tr>
+      <th style="width:40px;">STT</th>
+      <th>Công nghệ</th>
+      <th>Vai trò</th>
+      <th>Phiên bản</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td class="center">1</td><td>React.js</td><td>Thư viện xây dựng giao diện người dùng</td><td class="center">18+</td></tr>
+    <tr><td class="center">2</td><td>Vite</td><td>Build tool, dev server</td><td class="center">8.x</td></tr>
+    <tr><td class="center">3</td><td>Three.js / React Three Fiber</td><td>Hiển thị mô hình 3D trong trình duyệt</td><td class="center">0.176+</td></tr>
+    <tr><td class="center">4</td><td>TailwindCSS</td><td>Framework CSS utility-first</td><td class="center">3.x</td></tr>
+    <tr><td class="center">5</td><td>Node.js</td><td>Runtime JavaScript phía server</td><td class="center">18+</td></tr>
+    <tr><td class="center">6</td><td>Express.js</td><td>Framework xây dựng RESTful API</td><td class="center">4.x</td></tr>
+    <tr><td class="center">7</td><td>MySQL</td><td>Hệ quản trị cơ sở dữ liệu quan hệ</td><td class="center">8.x</td></tr>
+    <tr><td class="center">8</td><td>JWT (jsonwebtoken)</td><td>Xác thực và phân quyền người dùng</td><td class="center">9.x</td></tr>
+    <tr><td class="center">9</td><td>bcryptjs</td><td>Mã hóa mật khẩu</td><td class="center">2.x</td></tr>
+    <tr><td class="center">10</td><td>Laragon</td><td>Môi trường phát triển local (Apache, MySQL)</td><td class="center">6.x</td></tr>
+  </tbody>
+</table>
+
+<!-- TỔNG HỢP SẢN PHẨM BÀN GIAO -->
+<h2>IV. Tổng hợp sản phẩm bàn giao</h2>
+<table class="main">
+  <thead>
+    <tr>
+      <th style="width:40px;">STT</th>
+      <th>Sản phẩm</th>
+      <th style="width:100px;">Trạng thái</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td class="center">1</td><td>Mã nguồn Frontend (React + Three.js + TailwindCSS)</td><td class="center">Hoàn thành</td></tr>
+    <tr><td class="center">2</td><td>Mã nguồn Backend (Node.js + Express + MySQL)</td><td class="center">Hoàn thành</td></tr>
+    <tr><td class="center">3</td><td>Cơ sở dữ liệu MySQL – Evo_base (4 bảng, 549+ câu hỏi)</td><td class="center">Hoàn thành</td></tr>
+    <tr><td class="center">4</td><td>18 mô hình 3D sinh vật (.glb)</td><td class="center">Hoàn thành</td></tr>
+    <tr><td class="center">5</td><td>Báo cáo đồ án chuyên ngành (~52 trang)</td><td class="center">Hoàn thành</td></tr>
+    <tr><td class="center">6</td><td>Video demo chức năng (~5-7 phút)</td><td class="center"></td></tr>
+    <tr><td class="center">7</td><td>Slide thuyết trình bảo vệ</td><td class="center"></td></tr>
+  </tbody>
+</table>
+
+<!-- ĐÁNH GIÁ TỔNG THỂ -->
+<h2>V. Đánh giá tổng thể của giảng viên hướng dẫn</h2>
+<table class="info-table" style="margin-bottom: 5px;">
+  <tr>
+    <td class="label">Đánh giá chung:</td>
+    <td class="dotted" style="min-height:60px;">
+      <br><br><br>
+    </td>
+  </tr>
+</table>
+<table class="info-table">
+  <tr>
+    <td class="label">Điểm đề xuất:</td>
+    <td class="dotted">.......... / 10</td>
+  </tr>
+  <tr>
+    <td class="label">Đồng ý cho bảo vệ:</td>
+    <td>☐ Có &nbsp;&nbsp;&nbsp;&nbsp; ☐ Không &nbsp;&nbsp;&nbsp;&nbsp; ☐ Cần chỉnh sửa thêm</td>
+  </tr>
+</table>
+
+<!-- KÝ TÊN -->
+<table class="sign-table">
+  <tr>
+    <td>
+      <i>......., ngày ...... tháng ...... năm 2026</i><br>
+      <b>Sinh viên thực hiện</b><br>
+      <i>(Ký và ghi rõ họ tên)</i>
+      <div class="sign-space"></div>
+    </td>
+    <td>
+      <i>......., ngày ...... tháng ...... năm 2026</i><br>
+      <b>Giảng viên hướng dẫn</b><br>
+      <i>(Ký và ghi rõ họ tên)</i>
+      <div class="sign-space"></div>
+    </td>
+  </tr>
+</table>
+
+<p class="note">
+  <b>Ghi chú:</b> Phiếu này được cập nhật hàng tuần trong suốt quá trình thực hiện đồ án. 
+  Sinh viên có trách nhiệm báo cáo tiến độ và nhận phản hồi từ GVHD định kỳ.
+</p>
+
+</body>
+</html>

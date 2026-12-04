@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>frontend</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <div id="error-display" style="color: red; position: fixed; top: 10px; left: 10px; z-index: 999999; background: rgba(0,0,0,0.8); padding: 20px; display: none; max-width: 100vw; word-wrap: break-word;"></div>
+    <script>
+      window.addEventListener('error', function(event) {
+        var errorDisplay = document.getElementById('error-display');
+        errorDisplay.style.display = 'block';
+        errorDisplay.innerHTML += '<b>Error:</b> ' + event.message + '<br>' + '<b>File:</b> ' + event.filename + ':' + event.lineno + '<br><br>';
+      });
+      window.addEventListener('unhandledrejection', function(event) {
+        var errorDisplay = document.getElementById('error-display');
+        errorDisplay.style.display = 'block';
+        errorDisplay.innerHTML += '<b>Promise Rejection:</b> ' + (event.reason ? event.reason.message || event.reason : 'Unknown') + '<br><br>';
+      });
+    </script>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

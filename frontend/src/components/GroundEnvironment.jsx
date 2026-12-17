@@ -18,6 +18,11 @@ import * as THREE from 'three';
 import CreatureSidebar from './CreatureSidebar';
 import CreatureInfoPanel from './CreatureInfoPanel';
 import { getCreatureSoundUrls, evolifeSfx } from '../utils/evolifeSoundEngine';
+import {
+  DIORAMA_LOG_MULT,
+  computeDioramaTargetLength,
+  normalizeAndOrientCreatureModel
+} from '../utils/creature3dSizing';
 
 // ============================================================================
 // === CẤU HÌNH MÔI TRƯỜNG THEO 12 KỶ ĐỊA CHẤT ===
@@ -135,9 +140,11 @@ const resolveCreature3DConfig = (selectedCreature) => {
 
   if (selectedCreature === 'meat_cube' || selectedCreature === 777) {
     return {
+      creatureId: 777,
       model: '/models/blender_creatures/creature_777.glb',
       sound: getCreatureSoundUrls('meat_cube')[0] || null,
       scale: 2.8,
+      isFixedMaxDim: true,
       position: [0, 0.8, 0],
       isCelestial: false
     };
@@ -151,20 +158,26 @@ const resolveCreature3DConfig = (selectedCreature) => {
   // Thiên thể Vũ trụ (301..312)
   if (CELESTIAL_GLB_MAP[numId]) {
     return {
+      creatureId: numId,
       model: CELESTIAL_GLB_MAP[numId],
       sound: primarySound,
       scale: 4.8,
+      isFixedMaxDim: true,
       position: [0, 1.8, 0],
       isCelestial: true
     };
   }
 
+  const defaultDioramaL = Number(computeDioramaTargetLength(numId).toFixed(2));
+
   // T-Rex giữ model PS1 Low-Poly chuẩn gốc
   if (numId === 8) {
     return {
+      creatureId: 8,
       model: '/models/T-rex/ps1low_poly_t-rex.glb',
       sound: primarySound,
-      scale: 4.2,
+      scale: defaultDioramaL,
+      isFixedMaxDim: false,
       position: [0, 0, 0],
       isCelestial: false
     };
@@ -172,9 +185,11 @@ const resolveCreature3DConfig = (selectedCreature) => {
 
   const posY = FLYER_IDS.has(numId) ? 2.4 : SWIMMER_IDS.has(numId) ? 1.35 : 0;
   return {
+    creatureId: numId,
     model: `/models/blender_creatures/creature_${numId}.glb`,
     sound: primarySound,
-    scale: 4.0,
+    scale: defaultDioramaL,
+    isFixedMaxDim: false,
     position: [0, posY, 0],
     isCelestial: false
   };
@@ -192,21 +207,19 @@ const GLBModelLoader = ({ config, isMuted, targetSizeOverride, targetPos, jpbAct
   const ringRef = useRef();
   const bonesRef = useRef({ jaw: null, head: null });
   
-  // === XỬ LÝ KÍCH THƯỚC (Auto-scaling) & TÌM XƯƠNG HÀM/ĐẦU ===
+  // === XỬ LÝ HƯỚNG MẶT, KÍCH THƯỚC LOGARIT DÙNG CHUNG & TÌM XƯƠNG HÀM/ĐẦU ===
   useEffect(() => {
     if (scene) {
-      scene.scale.set(1, 1, 1);
-      scene.position.set(0, 0, 0);
-      const box = new THREE.Box3().setFromObject(scene);
-      const size = box.getSize(new THREE.Vector3());
-      const maxDim = Math.max(size.x, size.y, size.z);
-      if (maxDim > 0) {
-        const targetSize = targetSizeOverride || 4.0;
-        const autoScale = targetSize / maxDim;
-        scene.scale.set(autoScale, autoScale, autoScale);
-        const newBox = new THREE.Box3().setFromObject(scene);
-        scene.position.y = -newBox.min.y;
-      }
+      normalizeAndOrientCreatureModel(scene, {
+        creatureInfo: config.creatureId,
+        modelUrl: config.model,
+        multiplier: DIORAMA_LOG_MULT,
+        targetLengthOverride:
+          targetSizeOverride || (config.isFixedMaxDim ? config.scale : null),
+        useMaxDim3D: Boolean(config.isFixedMaxDim),
+        allowUprightY: true,
+        logFlip: true
+      });
 
       const found = { jaw: null, head: null };
       scene.traverse((n) => {
@@ -217,7 +230,7 @@ const GLBModelLoader = ({ config, isMuted, targetSizeOverride, targetPos, jpbAct
       });
       bonesRef.current = found;
     }
-  }, [scene, targetSizeOverride]);
+  }, [scene, config.creatureId, config.model, config.scale, config.isFixedMaxDim, targetSizeOverride]);
 
   // === CHẠY ANIMATION ===
   useEffect(() => {
@@ -796,7 +809,7 @@ const GroundEnvironment = ({ currentPeriod, onBackToGlobe, searchedCreature, tar
          selectedCreature={selectedCreature} 
          onSelectCreature={(id) => setSelectedCreature(id)}
          forceOpenToCreature={forceOpenToCreature}
-         creatureScale={creatureScales?.[selectedCreature] || 4.0}
+         creatureScale={creatureScales?.[selectedCreature] ?? (resolveCreature3DConfig(selectedCreature)?.scale || 4.0)}
          onScaleChange={(id, newScale) => setCreatureScales?.(prev => ({ ...prev, [id]: newScale }))}
          unlockedVips={unlockedVips}
       />
@@ -903,7 +916,7 @@ const GroundEnvironment = ({ currentPeriod, onBackToGlobe, searchedCreature, tar
              period={currentPeriod} 
              selectedCreature={selectedCreature} 
              isMuted={isMuted} 
-             targetSizeOverride={targetSizeOverride}
+             targetSizeOverride={creatureScales?.[selectedCreature] ?? targetSizeOverride ?? null}
              targetPos={targetPos}
              jpbAction={jpbAction}
            />

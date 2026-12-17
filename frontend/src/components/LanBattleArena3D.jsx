@@ -19,6 +19,11 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { evolifeSfx } from '../utils/evolifeSoundEngine';
+import {
+  BOSS_SCALE_MULT,
+  computeArenaTargetLength,
+  normalizeAndOrientCreatureModel
+} from '../utils/creature3dSizing';
 
 const TEAM_A_POS = new THREE.Vector3(-3.45, 0.05, 1.35);  // Phe A (Tiền cảnh trái)
 const TEAM_B_POS = new THREE.Vector3(-3.85, 0.05, -1.35); // Phe B (Hậu cảnh trái)
@@ -328,8 +333,18 @@ const LanBattleArena3D = ({
     const loadCreatureIntoSlot = (slotKey, creatureInfo, withEntrance = false) => {
       if (!creatureInfo || !creatureInfo.modelUrl) return;
       const s = slots[slotKey];
-      if (s.modelUrl === creatureInfo.modelUrl && !withEntrance) return;
+      const isBossSlot = slotKey === 'BOSS';
+      const expectedTargetL = computeArenaTargetLength(creatureInfo, isBossSlot);
+
+      if (
+        s.modelUrl === creatureInfo.modelUrl &&
+        s.appliedTargetL === expectedTargetL &&
+        !withEntrance
+      ) {
+        return;
+      }
       s.modelUrl = creatureInfo.modelUrl;
+      s.appliedTargetL = expectedTargetL;
       s.archetype = creatureInfo.archetype || 'theropod';
 
       const attachModel = (gltf) => {
@@ -339,18 +354,13 @@ const LanBattleArena3D = ({
         }
 
         const cloned = SkeletonUtils.clone(gltf.scene);
-        cloned.scale.set(1, 1, 1);
-        cloned.position.set(0, 0, 0);
-
-        const box = new THREE.Box3().setFromObject(cloned);
-        const size = box.getSize(new THREE.Vector3());
-        const maxDim = Math.max(size.x, size.y, size.z);
-        if (maxDim > 0) {
-          const sc = s.targetScaleSize / maxDim;
-          cloned.scale.setScalar(sc);
-          const groundedBox = new THREE.Box3().setFromObject(cloned);
-          cloned.position.y = -groundedBox.min.y;
-        }
+        normalizeAndOrientCreatureModel(cloned, {
+          creatureInfo,
+          modelUrl: creatureInfo.modelUrl,
+          multiplier: isBossSlot ? BOSS_SCALE_MULT : 1.0,
+          allowUprightY: false,
+          logFlip: true
+        });
 
         cloned.traverse((child) => {
           if (child.isMesh) {
@@ -383,6 +393,47 @@ const LanBattleArena3D = ({
         }
       };
 
+      const attachFallbackBox = (err) => {
+        console.warn(
+          `[LanBattleArena3D] Lỗi tải model 3D (${creatureInfo.modelUrl}):`,
+          err?.message || err || 'Unknown error'
+        );
+        if (s.modelUrl !== creatureInfo.modelUrl) return;
+        while (s.animPivot.children.length > 0) {
+          s.animPivot.remove(s.animPivot.children[0]);
+        }
+
+        const boxLen = expectedTargetL || (isBossSlot ? 2.3 : 2.0);
+        const boxHeight = boxLen * 0.45;
+        const boxWidth = boxLen * 0.38;
+        const fallbackColor = slotKey === 'A' ? 0xff6b6b : slotKey === 'B' ? 0x5271ff : 0xf59e0b;
+
+        const fallbackMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(boxWidth, boxHeight, boxLen),
+          new THREE.MeshStandardMaterial({
+            color: fallbackColor,
+            roughness: 0.45,
+            emissive: fallbackColor,
+            emissiveIntensity: 0.18
+          })
+        );
+        fallbackMesh.position.set(0, boxHeight / 2, 0);
+        fallbackMesh.castShadow = true;
+        fallbackMesh.receiveShadow = true;
+
+        s.animPivot.scale.set(1, 1, 1);
+        s.animPivot.add(fallbackMesh);
+        s.bones = {};
+        s.mixer = null;
+
+        if (withEntrance) {
+          s.enterOffsetX = 6.2;
+          s.mode = 'enter';
+          s.modeTime = 0;
+          s.modeDuration = 1.1;
+        }
+      };
+
       if (gltfCache.has(creatureInfo.modelUrl)) {
         attachModel(gltfCache.get(creatureInfo.modelUrl));
       } else {
@@ -393,7 +444,7 @@ const LanBattleArena3D = ({
             attachModel(gltf);
           },
           undefined,
-          () => {}
+          attachFallbackBox
         );
       }
     };
@@ -613,7 +664,14 @@ const LanBattleArena3D = ({
     if (!ctx) return;
     if (creatureA) ctx.loadCreatureIntoSlot('A', creatureA, false);
     if (creatureB) ctx.loadCreatureIntoSlot('B', creatureB, false);
-  }, [creatureA?.modelUrl, creatureB?.modelUrl]);
+  }, [
+    creatureA?.modelUrl,
+    creatureA?.creatureId,
+    creatureA?.lengthM,
+    creatureB?.modelUrl,
+    creatureB?.creatureId,
+    creatureB?.lengthM
+  ]);
 
   useEffect(() => {
     const ctx = ctxRef.current;
@@ -622,7 +680,7 @@ const LanBattleArena3D = ({
     if (!battleResult) {
       ctx.loadCreatureIntoSlot('BOSS', currentBoss, false);
     }
-  }, [currentBoss?.modelUrl, currentBoss?.tileIndex]);
+  }, [currentBoss?.modelUrl, currentBoss?.tileIndex, currentBoss?.creatureId, currentBoss?.lengthM]);
 
   // ==========================================================================
   // TIMELINE DIỄN HOẠT GIAO TRANH 2 ĐỘI HỢP KÍCH BOSS A.I + XÚC XẮC + LẮC NGƯỜI QUA Ô MỚI

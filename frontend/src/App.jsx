@@ -300,7 +300,7 @@ function App() {
           currentPeriod={currentPeriod}
           onBackToGlobe={() => setViewMode('globe')}
           searchedCreature={searchedCreature}
-          targetSizeOverride={searchedCreature ? creatureScales[searchedCreature.id] : null}
+          targetSizeOverride={null}
           creatureScales={creatureScales}
           setCreatureScales={setCreatureScales}
           unlockedVips={unlockedVips}

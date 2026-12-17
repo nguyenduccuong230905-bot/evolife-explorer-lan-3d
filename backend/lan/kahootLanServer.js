@@ -19,13 +19,15 @@
 //      vinh danh ĐỘI HẠ GỤC ĐƯỢC NHIỀU SINH VẬT NHẤT!
 // ============================================================================
 
+const fs = require('fs');
 const os = require('os');
+const path = require('path');
 const { WebSocketServer } = require('ws');
 const QRCode = require('qrcode');
 const db = require('../config/db');
 const quizRouter = require('../routes/quizzes');
+const { REPRESENTATIVE_CREATURES, EXPEDITION_BOARD_20 } = require('./lanCreaturesData');
 const {
-  EXPEDITION_BOARD_20,
   MatchDinoAiBrain,
   rollThreeGamblingDice,
   getSharedMemorySummary
@@ -42,156 +44,6 @@ const CREATURE_REVEAL_SECONDS = 4;
 const ACTION_VOTE_SECONDS = 22;
 const QUESTION_REVEAL_SECONDS = 5;
 const BATTLE_ANIM_SECONDS = 7;
-
-// ============================================================================
-// DANH SÁCH 8 CHIẾN THẦN ĐẠI DIỆN CHO PHE A & PHE B CHỌN ĐỒNG HÀNH
-// ============================================================================
-const REPRESENTATIVE_CREATURES = [
-  {
-    maDaiDien: 8,
-    creatureId: 8,
-    tenDaiDien: 'Tyrannosaurus rex',
-    bieuTuong: '🦖',
-    archetype: 'theropod',
-    element: 'fire',
-    era: 'Cretaceous',
-    modelUrl: '/models/T-rex/ps1low_poly_t-rex.glb',
-    specialBanner: 'BẠO CHÚA NGHIỀN XƯƠNG — T-REX FURY!',
-    roleTag: 'Sát thủ Dồn Sát Thương',
-    skills: [
-      { maSkill: 801, tenSkill: 'Cắn Xé', loaiSkill: 'ATTACK', apCost: 0, attackPower: 15, defensePower: 0, xuyenGiap: 0, phanDon: 0, hoiMau: 0, isSpecial: false, animType: 'bite', moTa: 'Cú đớp hàm răng sắc nhọn cơ bản.' },
-      { maSkill: 802, tenSkill: 'Gầm Uy Hiếp', loaiSkill: 'DEFEND', apCost: 0, attackPower: 0, defensePower: 14, xuyenGiap: 0, phanDon: 4, hoiMau: 4, isSpecial: false, animType: 'guard', moTa: 'Chặn 14 sát thương từ Boss, phản 4 DMG và hồi 4 HP.' },
-      { maSkill: 803, tenSkill: 'Nghiền Giáp Xương', loaiSkill: 'ATTACK', apCost: 2, attackPower: 25, defensePower: 0, xuyenGiap: 14, phanDon: 0, hoiMau: 0, isSpecial: false, animType: 'heavy_bite', moTa: 'Lực cắn 6 tấn xuyên thủng 14 điểm giáp Boss.' },
-      { maSkill: 804, tenSkill: 'Cú Cắn Bạo Chúa (SPECIAL)', loaiSkill: 'ATTACK', apCost: 4, attackPower: 42, defensePower: 0, xuyenGiap: 10, phanDon: 0, hoiMau: 0, isSpecial: true, animType: 'jpb_theropod_special', moTa: 'Tuyệt kỹ Maxed JPB: Gầm vang trời, lao tới táp liên hoàn 3 đòn hủy diệt!' }
-    ]
-  },
-  {
-    maDaiDien: 100,
-    creatureId: 100,
-    tenDaiDien: 'Spinosaurus',
-    bieuTuong: '🐊',
-    archetype: 'spinosaurus',
-    element: 'water',
-    era: 'Cretaceous',
-    modelUrl: '/models/blender_creatures/creature_100.glb',
-    specialBanner: 'CƠN THỊNH NỘ ĐẦM LẦY — SAIL SLASH!',
-    roleTag: 'Liên Hoàn Vuốt & Xuyên Giáp',
-    skills: [
-      { maSkill: 1001, tenSkill: 'Vuốt Thủy Quái', loaiSkill: 'ATTACK', apCost: 0, attackPower: 14, defensePower: 0, xuyenGiap: 4, phanDon: 0, hoiMau: 0, isSpecial: false, animType: 'claw', moTa: 'Vung móng vuốt khổng lồ xé giáp.' },
-      { maSkill: 1002, tenSkill: 'Vây Buồm Chắn Sóng', loaiSkill: 'DEFEND', apCost: 0, attackPower: 0, defensePower: 15, xuyenGiap: 0, phanDon: 0, hoiMau: 6, isSpecial: false, animType: 'guard', moTa: 'Dựng vây lưng chặn 15 DMG và hồi 6 HP.' },
-      { maSkill: 1003, tenSkill: 'Đớp Hàm Cá Sấu', loaiSkill: 'ATTACK', apCost: 2, attackPower: 26, defensePower: 0, xuyenGiap: 10, phanDon: 0, hoiMau: 0, isSpecial: false, animType: 'heavy_bite', moTa: 'Lao nhanh cắn khóa mục tiêu, xuyên 10 giáp.' },
-      { maSkill: 1004, tenSkill: 'Cuồng Nộ Đầm Lầy (SPECIAL)', loaiSkill: 'ATTACK', apCost: 4, attackPower: 40, defensePower: 0, xuyenGiap: 14, phanDon: 0, hoiMau: 6, isSpecial: true, animType: 'jpb_spino_special', moTa: 'Tuyệt kỹ Maxed JPB: Cào song vuốt kết hợp đớp cổ và hấp thụ 6 HP!' }
-    ]
-  },
-  {
-    maDaiDien: 246,
-    creatureId: 246,
-    tenDaiDien: 'Triceratops',
-    bieuTuong: '🦏',
-    archetype: 'ceratopsian',
-    element: 'grass',
-    era: 'Cretaceous',
-    modelUrl: '/models/blender_creatures/creature_246.glb',
-    specialBanner: 'THIẾT GIÁP TAM GIÁC LONG — TRIPLE HORN CHARGE!',
-    roleTag: 'Pháo Đài Khiên & Phản Đòn',
-    skills: [
-      { maSkill: 2461, tenSkill: 'Húc Ba Sừng', loaiSkill: 'ATTACK', apCost: 0, attackPower: 13, defensePower: 0, xuyenGiap: 2, phanDon: 0, hoiMau: 0, isSpecial: false, animType: 'ram', moTa: 'Húc trực diện bằng cặp sừng dài.' },
-      { maSkill: 2462, tenSkill: 'Khiên Diềm Xương Cổ', loaiSkill: 'DEFEND', apCost: 0, attackPower: 0, defensePower: 18, xuyenGiap: 0, phanDon: 7, hoiMau: 4, isSpecial: false, animType: 'guard', moTa: 'Diềm xương cổ chặn 18 DMG, húc trả Boss 7 DMG.' },
-      { maSkill: 2463, tenSkill: 'Tường Sừng Bất Bại', loaiSkill: 'DEFEND', apCost: 2, attackPower: 0, defensePower: 32, xuyenGiap: 0, phanDon: 16, hoiMau: 8, isSpecial: false, animType: 'fortress', moTa: 'Chĩa sừng kiên cố chặn 32 DMG của Boss và phản 16 DMG.' },
-      { maSkill: 2464, tenSkill: 'Thiết Giáp Xung Kích (SPECIAL)', loaiSkill: 'ATTACK', apCost: 3, attackPower: 36, defensePower: 0, xuyenGiap: 14, phanDon: 0, hoiMau: 0, isSpecial: true, animType: 'jpb_horn_special', moTa: 'Tuyệt kỹ Maxed JPB: Dậm chân lấy đà rồi húc tung Boss lên không!' }
-    ]
-  },
-  {
-    maDaiDien: 247,
-    creatureId: 247,
-    tenDaiDien: 'Velociraptor',
-    bieuTuong: '⚡',
-    archetype: 'raptor',
-    element: 'electric',
-    era: 'Cretaceous',
-    modelUrl: '/models/blender_creatures/creature_247.glb',
-    specialBanner: 'SÁT THỦ VUỐT LIỀM — APEX RAPTOR POUNCE!',
-    roleTag: 'Tốc Độ Xuyên Giáp Cao',
-    skills: [
-      { maSkill: 2471, tenSkill: 'Vuốt Liềm Xé Gió', loaiSkill: 'ATTACK', apCost: 0, attackPower: 14, defensePower: 0, xuyenGiap: 8, phanDon: 0, hoiMau: 0, isSpecial: false, animType: 'claw', moTa: 'Đòn chém nhanh xuyên 8 điểm phòng thủ.' },
-      { maSkill: 2472, tenSkill: 'Nhảy Né Linh Hoạt', loaiSkill: 'DEFEND', apCost: 0, attackPower: 0, defensePower: 16, xuyenGiap: 0, phanDon: 4, hoiMau: 5, isSpecial: false, animType: 'guard', moTa: 'Lách người né đòn Boss, hồi 5 HP.' },
-      { maSkill: 2473, tenSkill: 'Phục Kích Trong Bụi', loaiSkill: 'DEFEND', apCost: 2, attackPower: 0, defensePower: 24, xuyenGiap: 0, phanDon: 12, hoiMau: 12, isSpecial: false, animType: 'fortress', moTa: 'Ẩn mình tránh Special của Boss, hồi 12 HP và phản kích 12 DMG.' },
-      { maSkill: 2474, tenSkill: 'Đột Kích Bầy Đàn (SPECIAL)', loaiSkill: 'ATTACK', apCost: 3, attackPower: 35, defensePower: 0, xuyenGiap: 22, phanDon: 0, hoiMau: 0, isSpecial: true, animType: 'jpb_raptor_special', moTa: 'Tuyệt kỹ Maxed JPB: Tung mình nhảy bổ lên lưng Boss cào xé xuyên 22 giáp!' }
-    ]
-  },
-  {
-    maDaiDien: 239,
-    creatureId: 239,
-    tenDaiDien: 'Stegosaurus',
-    bieuTuong: '🛡️',
-    archetype: 'stegosaur',
-    element: 'shadow',
-    era: 'Jurassic',
-    modelUrl: '/models/blender_creatures/creature_239.glb',
-    specialBanner: 'CHÙY GAI THAGOMIZER — TAIL SPIKE CYCLONE!',
-    roleTag: 'Vua Phản Đòn Gai Nhọn',
-    skills: [
-      { maSkill: 2391, tenSkill: 'Quật Đuôi Nặng', loaiSkill: 'ATTACK', apCost: 0, attackPower: 13, defensePower: 0, xuyenGiap: 4, phanDon: 0, hoiMau: 0, isSpecial: false, animType: 'tail', moTa: 'Xoay hông quật đuôi gai vào Boss.' },
-      { maSkill: 2392, tenSkill: 'Tấm Xương Lưng Chắn', loaiSkill: 'DEFEND', apCost: 0, attackPower: 0, defensePower: 17, xuyenGiap: 0, phanDon: 8, hoiMau: 4, isSpecial: false, animType: 'guard', moTa: 'Dựng hàng tấm xương đỡ đòn, phản 8 DMG.' },
-      { maSkill: 2393, tenSkill: 'Phản Đòn Gai Nhọn', loaiSkill: 'DEFEND', apCost: 2, attackPower: 0, defensePower: 26, xuyenGiap: 0, phanDon: 20, hoiMau: 6, isSpecial: false, animType: 'fortress', moTa: 'Đỡ Special của Boss và đâm trả 20 DMG gai đuôi!' },
-      { maSkill: 2394, tenSkill: 'Xoáy Đuôi Thagomizer (SPECIAL)', loaiSkill: 'ATTACK', apCost: 3, attackPower: 36, defensePower: 0, xuyenGiap: 16, phanDon: 0, hoiMau: 0, isSpecial: true, animType: 'jpb_tail_special', moTa: 'Tuyệt kỹ Maxed JPB: Xoay 360 độ quật 4 chiếc gai đuôi xuyên nát giáp!' }
-    ]
-  },
-  {
-    maDaiDien: 102,
-    creatureId: 102,
-    tenDaiDien: 'Brachiosaurus',
-    bieuTuong: '🦕',
-    archetype: 'sauropod',
-    element: 'light',
-    era: 'Jurassic',
-    modelUrl: '/models/blender_creatures/creature_102.glb',
-    specialBanner: 'ĐỊA CHẤN CỔ DÀI — TITANIC STOMP!',
-    roleTag: 'Khổng Lồ Hồi Sinh Lực',
-    skills: [
-      { maSkill: 1021, tenSkill: 'Bước Chân Nghìn Cân', loaiSkill: 'ATTACK', apCost: 0, attackPower: 13, defensePower: 0, xuyenGiap: 0, phanDon: 0, hoiMau: 2, isSpecial: false, animType: 'stomp', moTa: 'Dậm chân trước làm rung chuyển mặt đất.' },
-      { maSkill: 1022, tenSkill: 'Thân Hình Đồ Sộ', loaiSkill: 'DEFEND', apCost: 0, attackPower: 0, defensePower: 18, xuyenGiap: 0, phanDon: 0, hoiMau: 8, isSpecial: false, animType: 'guard', moTa: 'Chịu đòn vững chãi và tự hồi 8 HP.' },
-      { maSkill: 1023, tenSkill: 'Sức Sống Nguyên Sinh', loaiSkill: 'DEFEND', apCost: 3, attackPower: 0, defensePower: 28, xuyenGiap: 0, phanDon: 6, hoiMau: 20, isSpecial: false, animType: 'fortress', moTa: 'Chặn 28 sát thương và hồi phục mạnh 20 HP!' },
-      { maSkill: 1024, tenSkill: 'Địa Chấn Huỷ Diệt (SPECIAL)', loaiSkill: 'ATTACK', apCost: 4, attackPower: 39, defensePower: 0, xuyenGiap: 10, phanDon: 0, hoiMau: 8, isSpecial: true, animType: 'jpb_stomp_special', moTa: 'Tuyệt kỹ Maxed JPB: Chồm cao hai chân trước rồi giáng sấm sét địa chấn!' }
-    ]
-  },
-  {
-    maDaiDien: 99,
-    creatureId: 99,
-    tenDaiDien: 'Mosasaurus',
-    bieuTuong: '🌊',
-    archetype: 'marine',
-    element: 'ice',
-    era: 'Cretaceous',
-    modelUrl: '/models/blender_creatures/creature_99.glb',
-    specialBanner: 'CHÚA TỂ ĐẠI DƯƠNG — ABYSSAL BREACH!',
-    roleTag: 'Thủy Quái Săn Mồi Đỉnh Cao',
-    skills: [
-      { maSkill: 9901, tenSkill: 'Táp Hàm Xoáy Nước', loaiSkill: 'ATTACK', apCost: 0, attackPower: 14, defensePower: 0, xuyenGiap: 3, phanDon: 0, hoiMau: 0, isSpecial: false, animType: 'bite', moTa: 'Lao vọt lên táp gọn mục tiêu.' },
-      { maSkill: 9902, tenSkill: 'Lặn Sâu Né Đòn', loaiSkill: 'DEFEND', apCost: 0, attackPower: 0, defensePower: 17, xuyenGiap: 0, phanDon: 3, hoiMau: 5, isSpecial: false, animType: 'guard', moTa: 'Ẩn dưới lớp sóng giảm 17 sát thương.' },
-      { maSkill: 9903, tenSkill: 'Quẫy Đuôi Sóng Thần', loaiSkill: 'ATTACK', apCost: 2, attackPower: 25, defensePower: 0, xuyenGiap: 11, phanDon: 0, hoiMau: 0, isSpecial: false, animType: 'tail', moTa: 'Tạo cột sóng va đập xuyên 11 giáp.' },
-      { maSkill: 9904, tenSkill: 'Vực Thẳm Tử Thần (SPECIAL)', loaiSkill: 'ATTACK', apCost: 4, attackPower: 41, defensePower: 0, xuyenGiap: 14, phanDon: 0, hoiMau: 0, isSpecial: true, animType: 'jpb_marine_special', moTa: 'Tuyệt kỹ Maxed JPB: Phóng vọt lên không trung đớp trọn mục tiêu!' }
-    ]
-  },
-  {
-    maDaiDien: 261,
-    creatureId: 261,
-    tenDaiDien: 'Mammuthus (Voi Ma Mút)',
-    bieuTuong: '🦣',
-    archetype: 'mammoth',
-    element: 'ice',
-    era: 'Quaternary',
-    modelUrl: '/models/blender_creatures/creature_261.glb',
-    specialBanner: 'CỰ THÚ KỶ BĂNG HÀ — GLACIAL TUSK CRUSH!',
-    roleTag: 'Công Thủ Toàn Diện',
-    skills: [
-      { maSkill: 2611, tenSkill: 'Quật Ngà Xoắn', loaiSkill: 'ATTACK', apCost: 0, attackPower: 14, defensePower: 0, xuyenGiap: 2, phanDon: 0, hoiMau: 0, isSpecial: false, animType: 'ram', moTa: 'Dùng cặp ngà cong hất văng đối thủ.' },
-      { maSkill: 2612, tenSkill: 'Lớp Lông Băng Giá', loaiSkill: 'DEFEND', apCost: 0, attackPower: 0, defensePower: 18, xuyenGiap: 0, phanDon: 4, hoiMau: 5, isSpecial: false, animType: 'guard', moTa: 'Bộ lông dày chống chịu 18 DMG và hồi 5 HP.' },
-      { maSkill: 2613, tenSkill: 'Gầm Vang Băng Tuyết', loaiSkill: 'DEFEND', apCost: 2, attackPower: 0, defensePower: 28, xuyenGiap: 0, phanDon: 11, hoiMau: 10, isSpecial: false, animType: 'fortress', moTa: 'Vừa chặn 28 DMG, phản 11 DMG vừa hồi 10 HP.' },
-      { maSkill: 2614, tenSkill: 'Bão Tuyết Ngà Khổng Lồ (SPECIAL)', loaiSkill: 'ATTACK', apCost: 4, attackPower: 40, defensePower: 0, xuyenGiap: 12, phanDon: 0, hoiMau: 6, isSpecial: true, animType: 'jpb_horn_special', moTa: 'Tuyệt kỹ Maxed JPB: Rống vang Kỷ Băng Hà, càn quét bằng ngà khổng lồ!' }
-    ]
-  }
-];
 
 function getCreatureById(id) {
   return (
@@ -1621,28 +1473,49 @@ function resolveBattleRound(room) {
 }
 
 // ============================================================================
-// NGÂN HÀNG 1.081+ CÂU HỎI EVOLIFE RAM POOL
+// NGÂN HÀNG 1.081+ CÂU HỎI EVOLIFE RAM POOL (LỌC THEO TRƯỜNG PERIOD TRONG CATALOG)
 // ============================================================================
-async function selectQuestionsByTopic(topic, count) {
-  const pool = await quizRouter.getOrWarmupQuizPool();
-  let candidates = pool.allQuestions;
+const CATALOG_ENTITIES_PATH = path.join(__dirname, '..', 'data', 'catalog_entities.json');
 
+const CREATURE_PERIOD_BY_ID = (() => {
+  try {
+    const raw = JSON.parse(fs.readFileSync(CATALOG_ENTITIES_PATH, 'utf8'));
+    const map = new Map();
+    for (const item of raw) {
+      if (item && item.id != null && item.period) {
+        map.set(Number(item.id), String(item.period));
+      }
+    }
+    return map;
+  } catch (err) {
+    console.warn('[Kahoot LAN] Không đọc được catalog_entities.json:', err.message);
+    return new Map();
+  }
+})();
+
+const TOPIC_PERIOD_SETS = {
+  paleozoic: new Set(['Cambrian', 'Ordovician', 'Silurian', 'Devonian', 'Carboniferous', 'Permian']),
+  mesozoic: new Set(['Triassic', 'Jurassic', 'Cretaceous']),
+  cenozoic: new Set(['Paleogene', 'Neogene', 'Quaternary']),
+  cosmos: new Set(['Cosmos'])
+};
+
+function filterQuestionsByTopic(pool, topic) {
   if (topic === 'neutral') {
-    candidates = pool.neutralQuestions;
-  } else if (topic === 'cosmos') {
-    candidates = pool.allQuestions.filter((q) => q.creature_id >= 301 && q.creature_id <= 312);
-  } else if (topic === 'mesozoic') {
-    const dinoIds = new Set([8, 99, 100, 102, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249]);
-    candidates = pool.allQuestions.filter((q) => dinoIds.has(q.creature_id));
-  } else if (topic === 'paleozoic') {
-    candidates = pool.allQuestions.filter(
-      (q) => (q.creature_id >= 7 && q.creature_id <= 12) || (q.creature_id >= 204 && q.creature_id <= 230)
-    );
-  } else if (topic === 'cenozoic') {
-    candidates = pool.allQuestions.filter(
-      (q) => q.creature_id === 101 || q.creature_id === 103 || (q.creature_id >= 250 && q.creature_id <= 264)
+    return pool.neutralQuestions;
+  }
+  const allowedPeriods = TOPIC_PERIOD_SETS[topic];
+  if (allowedPeriods) {
+    return pool.allQuestions.filter((q) =>
+      allowedPeriods.has(CREATURE_PERIOD_BY_ID.get(Number(q.creature_id)))
     );
   }
+  return pool.allQuestions;
+}
+
+async function selectQuestionsByTopic(topic, count) {
+  const pool = await quizRouter.getOrWarmupQuizPool();
+  let candidates = filterQuestionsByTopic(pool, topic);
 
   if (!candidates || candidates.length === 0) {
     candidates = pool.allQuestions;
@@ -2191,4 +2064,11 @@ function attachKahootLanServer(httpServer, expressApp) {
   console.log('[Kahoot LAN 20-Monster AI Gauntlet TCP/WS] Sẵn sàng tại ws://0.0.0.0:5000/ws-kahoot');
 }
 
-module.exports = { attachKahootLanServer, REPRESENTATIVE_CREATURES, PLAYER_AVATARS, GAMBLE_SKILL_ID };
+module.exports = {
+  attachKahootLanServer,
+  REPRESENTATIVE_CREATURES,
+  PLAYER_AVATARS,
+  GAMBLE_SKILL_ID,
+  filterQuestionsByTopic,
+  selectQuestionsByTopic
+};

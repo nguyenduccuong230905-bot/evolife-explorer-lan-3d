@@ -1,0 +1,6864 @@
+{
+ "version": 1,
+ "generated": "2026-12-17",
+ "note": "Nguồn chuẩn cho backend/scripts/generate-audio.mjs. Prompt tiếng Anh cho ElevenLabs Sound Effects. Không có giọng đọc, không có tiếng khán giả.",
+ "api": {
+  "endpoint": "POST https://api.elevenlabs.io/v1/sound-generation?output_format=mp3_44100_128",
+  "header": "xi-api-key: <ELEVENLABS_API_KEY từ backend/.env>",
+  "body": {
+   "text": "…",
+   "duration_seconds": "…",
+   "prompt_influence": "…",
+   "loop": "…",
+   "model_id": "…"
+  },
+  "defaultModel": "eleven_text_to_sound_v3",
+  "loopModel": "eleven_text_to_sound_v2",
+  "loopFallback": "Nếu model v2 bị từ chối (v2 sẽ bị gỡ ngày 2027-03-01): gọi lại bằng v3, bỏ loop, ghi cảnh báo; engine tự crossfade 1 s ở điểm nối.",
+  "creditsPerSecond": 40
+ },
+ "outputRoot": "frontend/public/sounds/eleven",
+ "postProcess": {
+  "oneshot": "ffmpeg: cắt im lặng đầu (silenceremove start_threshold=-50dB), fade-out 30 ms; dài < 1.5 s: chuẩn hóa đỉnh -1 dBFS; dài ≥ 1.5 s: loudnorm I=-18:TP=-1.5. KHÔNG fade-in (giữ tiếng va chạm sắc).",
+  "loop": "ffmpeg: loudnorm I=-24:TP=-2. Không cắt, không fade (giữ điểm nối liền mạch)."
+ },
+ "groups": {
+  "ui": {
+   "gain": 0.35,
+   "maxVoices": 2,
+   "pitchJitter": 0.0,
+   "desc": "Bấm nút, mở/đóng cửa sổ"
+  },
+  "trans": {
+   "gain": 0.5,
+   "maxVoices": 2,
+   "pitchJitter": 0.0,
+   "desc": "Chuyển cảnh, chuyển pha"
+  },
+  "lan": {
+   "gain": 0.55,
+   "maxVoices": 3,
+   "pitchJitter": 0.0,
+   "desc": "Sự kiện trò chơi LAN"
+  },
+  "march": {
+   "gain": 0.5,
+   "maxVoices": 3,
+   "pitchJitter": 0.04,
+   "desc": "Quân cờ đi trên bàn cờ"
+  },
+  "boss": {
+   "gain": 0.8,
+   "maxVoices": 2,
+   "pitchJitter": 0.03,
+   "desc": "Boss xuất hiện, gục, tuyệt kỹ"
+  },
+  "atk": {
+   "gain": 0.8,
+   "maxVoices": 5,
+   "pitchJitter": 0.04,
+   "desc": "Các lớp âm của một đòn đánh"
+  },
+  "def": {
+   "gain": 0.7,
+   "maxVoices": 3,
+   "pitchJitter": 0.03,
+   "desc": "Thủ, chặn, hồi máu, phản đòn"
+  },
+  "dice": {
+   "gain": 0.6,
+   "maxVoices": 2,
+   "pitchJitter": 0.03,
+   "desc": "Xúc xắc"
+  },
+  "step": {
+   "gain": 0.4,
+   "maxVoices": 3,
+   "pitchJitter": 0.06,
+   "desc": "Bước chân theo kiểu di chuyển"
+  },
+  "cre": {
+   "gain": 0.75,
+   "maxVoices": 2,
+   "pitchJitter": 0.02,
+   "desc": "Tiếng riêng của từng sinh vật"
+  },
+  "amb": {
+   "gain": 0.22,
+   "maxVoices": 2,
+   "pitchJitter": 0.0,
+   "desc": "Âm nền lặp theo kỷ",
+   "duckTo": 0.1
+  }
+ },
+ "tiers": {
+  "core": "Bắt buộc: chuyển cảnh, giao diện, LAN, mọi lớp đòn đánh, phòng thủ, xúc xắc, boss, bước chân, âm nền; tiếng 20 sinh vật trong đấu trường (call/atk/hurt) và các sinh vật chưa có file riêng.",
+  "refresh": "Tùy chọn: làm mới tiếng đặc trưng (call) cho các sinh vật đã có file cũ trong sounds/sfx_elevenlabs (5 s, dài quá cho game).",
+  "extra": "Tùy chọn: atk/hurt cho mọi sinh vật còn lại, phòng khi mở rộng danh sách chiến thần."
+ },
+ "estimate": {
+  "core": {
+   "entries": 190,
+   "files": 422,
+   "seconds": 996.7,
+   "credits": 39868
+  },
+  "refresh": {
+   "entries": 65,
+   "files": 130,
+   "seconds": 319.0,
+   "credits": 12760
+  },
+  "extra": {
+   "entries": 94,
+   "files": 188,
+   "seconds": 141.0,
+   "credits": 5640
+  }
+ },
+ "battleRoster": [
+  7,
+  8,
+  9,
+  10,
+  11,
+  99,
+  100,
+  102,
+  103,
+  218,
+  229,
+  235,
+  241,
+  242,
+  246,
+  247,
+  248,
+  249,
+  250,
+  261
+ ],
+ "creatures": {
+  "1": {
+   "name": "LUCA (Last Universal Common Ancestor)",
+   "name_vn": "Vi khuẩn cổ xưa đầu tiên",
+   "period": "Precambrian",
+   "family": "microbe",
+   "loco": "none",
+   "sizeClass": "tiny"
+  },
+  "2": {
+   "name": "Chemoautotrophic Archaea",
+   "name_vn": "Vi khuẩn hóa dưỡng cổ",
+   "period": "Precambrian",
+   "family": "microbe",
+   "loco": "none",
+   "sizeClass": "tiny"
+  },
+  "3": {
+   "name": "Cyanobacteria",
+   "name_vn": "Vi khuẩn lam kiến tạo khí quyển",
+   "period": "Precambrian",
+   "family": "microbe",
+   "loco": "none",
+   "sizeClass": "tiny"
+  },
+  "4": {
+   "name": "Stromatolite",
+   "name_vn": "Đá trầm tích sinh học Stromatolite",
+   "period": "Precambrian",
+   "family": "plant",
+   "loco": "none",
+   "sizeClass": "small"
+  },
+  "5": {
+   "name": "Early Eukaryote",
+   "name_vn": "Tế bào nhân thực sơ khai",
+   "period": "Precambrian",
+   "family": "microbe",
+   "loco": "none",
+   "sizeClass": "tiny"
+  },
+  "6": {
+   "name": "Grypania spiralis",
+   "name_vn": "Tảo xoắn đa bào Grypania",
+   "period": "Precambrian",
+   "family": "microbe",
+   "loco": "none",
+   "sizeClass": "tiny"
+  },
+  "7": {
+   "name": "Trilobite",
+   "name_vn": "Bọ ba thùy",
+   "period": "Cambrian",
+   "family": "arthropod",
+   "loco": "skitter",
+   "sizeClass": "tiny"
+  },
+  "8": {
+   "name": "Tyrannosaurus rex",
+   "name_vn": "Khủng long bạo chúa T-Rex",
+   "period": "Cretaceous",
+   "family": "theropod",
+   "loco": "biped_heavy",
+   "sizeClass": "large"
+  },
+  "9": {
+   "name": "Orthoceras",
+   "name_vn": "Ốc sừng thẳng Orthoceras",
+   "period": "Ordovician",
+   "family": "cephalopod",
+   "loco": "swim",
+   "sizeClass": "small"
+  },
+  "10": {
+   "name": "Eurypterus remipes",
+   "name_vn": "Bọ cạp biển Eurypterus",
+   "period": "Silurian",
+   "family": "arthropod",
+   "loco": "skitter",
+   "sizeClass": "tiny"
+  },
+  "11": {
+   "name": "Meganeura monyi",
+   "name_vn": "Chuồn chuồn khổng lồ Meganeura",
+   "period": "Carboniferous",
+   "family": "insect",
+   "loco": "buzz",
+   "sizeClass": "small"
+  },
+  "99": {
+   "name": "Mosasaurus hoffmannii",
+   "name_vn": "Thằn lằn biển khổng lồ Mosasaurus",
+   "period": "Cretaceous",
+   "family": "marine_reptile",
+   "loco": "swim",
+   "sizeClass": "colossal"
+  },
+  "100": {
+   "name": "Spinosaurus aegyptiacus",
+   "name_vn": "Khủng long gai buồm Spinosaurus",
+   "period": "Cretaceous",
+   "family": "theropod",
+   "loco": "biped_heavy",
+   "sizeClass": "large"
+  },
+  "101": {
+   "name": "Otodus megalodon",
+   "name_vn": "Siêu cá mập Megalodon",
+   "period": "Neogene",
+   "family": "fish",
+   "loco": "swim",
+   "sizeClass": "colossal"
+  },
+  "102": {
+   "name": "Brachiosaurus altithorax",
+   "name_vn": "Khủng long cổ dài Brachiosaurus",
+   "period": "Jurassic",
+   "family": "sauropod",
+   "loco": "colossal",
+   "sizeClass": "colossal"
+  },
+  "103": {
+   "name": "Smilodon fatalis",
+   "name_vn": "Hổ răng kiếm Smilodon",
+   "period": "Quaternary",
+   "family": "bigcat",
+   "loco": "quad_light",
+   "sizeClass": "medium"
+  },
+  "201": {
+   "name": "Dickinsonia costata",
+   "name_vn": "Sinh vật hình đĩa Dickinsonia",
+   "period": "Precambrian",
+   "family": "soft",
+   "loco": "squish",
+   "sizeClass": "small"
+  },
+  "202": {
+   "name": "Charnia masoni",
+   "name_vn": "Lá biển cổ đại Charnia",
+   "period": "Precambrian",
+   "family": "plant",
+   "loco": "none",
+   "sizeClass": "small"
+  },
+  "203": {
+   "name": "Anomalocaris canadensis",
+   "name_vn": "Tôm kỳ dị Anomalocaris",
+   "period": "Cambrian",
+   "family": "swim_arthropod",
+   "loco": "swim",
+   "sizeClass": "small"
+  },
+  "204": {
+   "name": "Opabinia regalis",
+   "name_vn": "Quái vật năm mắt Opabinia",
+   "period": "Cambrian",
+   "family": "swim_arthropod",
+   "loco": "swim",
+   "sizeClass": "tiny"
+  },
+  "205": {
+   "name": "Hallucigenia sparsa",
+   "name_vn": "Giun gai ảo giác Hallucigenia",
+   "period": "Cambrian",
+   "family": "arthropod",
+   "loco": "skitter",
+   "sizeClass": "tiny"
+  },
+  "206": {
+   "name": "Pikaia gracilens",
+   "name_vn": "Cá cổ xưa nhất Pikaia",
+   "period": "Cambrian",
+   "family": "fish",
+   "loco": "swim",
+   "sizeClass": "tiny"
+  },
+  "207": {
+   "name": "Wiwaxia corrugata",
+   "name_vn": "Ốc vảy giáp Wiwaxia",
+   "period": "Cambrian",
+   "family": "soft",
+   "loco": "squish",
+   "sizeClass": "tiny"
+  },
+  "208": {
+   "name": "Cameroceras",
+   "name_vn": "Mực vỏ khổng lồ Cameroceras",
+   "period": "Ordovician",
+   "family": "cephalopod",
+   "loco": "swim",
+   "sizeClass": "medium"
+  },
+  "209": {
+   "name": "Astraspis desiderata",
+   "name_vn": "Cá giáp không hàm Astraspis",
+   "period": "Ordovician",
+   "family": "fish",
+   "loco": "swim",
+   "sizeClass": "tiny"
+  },
+  "210": {
+   "name": "Megalograptus ohioensis",
+   "name_vn": "Bọ cạp biển săn mồi Megalograptus",
+   "period": "Ordovician",
+   "family": "arthropod",
+   "loco": "skitter",
+   "sizeClass": "small"
+  },
+  "211": {
+   "name": "Ordovician Crinoid",
+   "name_vn": "Huệ biển cổ đại Crinoid",
+   "period": "Ordovician",
+   "family": "plant",
+   "loco": "none",
+   "sizeClass": "medium"
+  },
+  "212": {
+   "name": "Promissum pulchrum",
+   "name_vn": "Cá lươn răng nón Conodont",
+   "period": "Ordovician",
+   "family": "fish",
+   "loco": "swim",
+   "sizeClass": "tiny"
+  },
+  "213": {
+   "name": "Cooksonia pertoni",
+   "name_vn": "Thực vật có mạch đầu tiên Cooksonia",
+   "period": "Silurian",
+   "family": "plant",
+   "loco": "none",
+   "sizeClass": "tiny"
+  },
+  "214": {
+   "name": "Pterygotus anglicus",
+   "name_vn": "Đại bọ cạp biển Pterygotus",
+   "period": "Silurian",
+   "family": "swim_arthropod",
+   "loco": "swim",
+   "sizeClass": "small"
+  },
+  "215": {
+   "name": "Birkenia elegans",
+   "name_vn": "Cá khiên đầu dẹt Birkenia",
+   "period": "Silurian",
+   "family": "fish",
+   "loco": "swim",
+   "sizeClass": "tiny"
+  },
+  "216": {
+   "name": "Pneumodesmus newmani",
+   "name_vn": "Cuốn chiếu tiên phong Pneumodesmus",
+   "period": "Silurian",
+   "family": "arthropod",
+   "loco": "skitter",
+   "sizeClass": "tiny"
+  },
+  "217": {
+   "name": "Climatius reticulatus",
+   "name_vn": "Cá gai có hàm sơ khai Climatius",
+   "period": "Silurian",
+   "family": "fish",
+   "loco": "swim",
+   "sizeClass": "tiny"
+  },
+  "218": {
+   "name": "Dunkleosteus terrelli",
+   "name_vn": "Cá bọc thép khổng lồ Dunkleosteus",
+   "period": "Devonian",
+   "family": "fish",
+   "loco": "swim",
+   "sizeClass": "large"
+  },
+  "219": {
+   "name": "Tiktaalik roseae",
+   "name_vn": "Sinh vật chuyển tiếp lên cạn Tiktaalik",
+   "period": "Devonian",
+   "family": "amphibian",
+   "loco": "sprawl",
+   "sizeClass": "small"
+  },
+  "220": {
+   "name": "Ichthyostega stensioei",
+   "name_vn": "Lưỡng cư 8 ngón Ichthyostega",
+   "period": "Devonian",
+   "family": "amphibian",
+   "loco": "sprawl",
+   "sizeClass": "small"
+  },
+  "221": {
+   "name": "Stethacanthus altonensis",
+   "name_vn": "Cá mập đe lưng Stethacanthus",
+   "period": "Devonian",
+   "family": "fish",
+   "loco": "swim",
+   "sizeClass": "small"
+  },
+  "222": {
+   "name": "Devonian Coelacanth",
+   "name_vn": "Cá vây thùy cổ đại Coelacanth",
+   "period": "Devonian",
+   "family": "fish",
+   "loco": "swim",
+   "sizeClass": "small"
+  },
+  "223": {
+   "name": "Jaekelopterus rhenaniae",
+   "name_vn": "Bọ cạp biển lớn nhất Jaekelopterus",
+   "period": "Devonian",
+   "family": "swim_arthropod",
+   "loco": "swim",
+   "sizeClass": "medium"
+  },
+  "224": {
+   "name": "Arthropleura armata",
+   "name_vn": "Rết giáp khổng lồ Arthropleura",
+   "period": "Carboniferous",
+   "family": "arthropod",
+   "loco": "skitter",
+   "sizeClass": "medium"
+  },
+  "225": {
+   "name": "Hylonomus lyelli",
+   "name_vn": "Bò sát cổ xưa nhất Hylonomus",
+   "period": "Carboniferous",
+   "family": "reptile",
+   "loco": "sprawl",
+   "sizeClass": "tiny"
+  },
+  "226": {
+   "name": "Pulmonoscorpius kirktonensis",
+   "name_vn": "Bọ cạp cạn khổng lồ Pulmonoscorpius",
+   "period": "Carboniferous",
+   "family": "arthropod",
+   "loco": "skitter",
+   "sizeClass": "small"
+  },
+  "227": {
+   "name": "Crassigyrinus scoticus",
+   "name_vn": "Lưỡng cư đầu búa Crassigyrinus",
+   "period": "Carboniferous",
+   "family": "amphibian",
+   "loco": "sprawl",
+   "sizeClass": "small"
+  },
+  "228": {
+   "name": "Lepidodendron",
+   "name_vn": "Cây vảy khổng lồ Lepidodendron",
+   "period": "Carboniferous",
+   "family": "plant",
+   "loco": "none",
+   "sizeClass": "colossal"
+  },
+  "229": {
+   "name": "Dimetrodon grandis",
+   "name_vn": "Kỳ đà buồm lưng Dimetrodon",
+   "period": "Permian",
+   "family": "reptile",
+   "loco": "sprawl",
+   "sizeClass": "medium"
+  },
+  "230": {
+   "name": "Inostrancevia alexandri",
+   "name_vn": "Sát thủ răng kiếm cổ Gorgonopsid",
+   "period": "Permian",
+   "family": "mammal",
+   "loco": "quad_light",
+   "sizeClass": "medium"
+  },
+  "231": {
+   "name": "Helicoprion bessonowi",
+   "name_vn": "Cá mập hàm cưa xoắn Helicoprion",
+   "period": "Permian",
+   "family": "fish",
+   "loco": "swim",
+   "sizeClass": "large"
+  },
+  "232": {
+   "name": "Edaphosaurus pogonias",
+   "name_vn": "Cung thú buồm ăn cỏ Edaphosaurus",
+   "period": "Permian",
+   "family": "reptile",
+   "loco": "sprawl",
+   "sizeClass": "medium"
+  },
+  "233": {
+   "name": "Diplocaulus magnicornis",
+   "name_vn": "Lưỡng cư đầu boomerang Diplocaulus",
+   "period": "Permian",
+   "family": "amphibian",
+   "loco": "sprawl",
+   "sizeClass": "small"
+  },
+  "234": {
+   "name": "Scutosaurus karpinskii",
+   "name_vn": "Bò sát giáp nặng Scutosaurus",
+   "period": "Permian",
+   "family": "reptile",
+   "loco": "quad_heavy",
+   "sizeClass": "medium"
+  },
+  "235": {
+   "name": "Coelophysis bauri",
+   "name_vn": "Khủng long săn mồi sớm Coelophysis",
+   "period": "Triassic",
+   "family": "raptor",
+   "loco": "biped_light",
+   "sizeClass": "medium"
+  },
+  "236": {
+   "name": "Plateosaurus engelhardti",
+   "name_vn": "Khủng long ăn cỏ hai chân Plateosaurus",
+   "period": "Triassic",
+   "family": "ornithischian",
+   "loco": "biped_heavy",
+   "sizeClass": "large"
+  },
+  "237": {
+   "name": "Postosuchus kirkpatricki",
+   "name_vn": "Quái vật cá sấu chạy bộ Postosuchus",
+   "period": "Triassic",
+   "family": "croc",
+   "loco": "quad_heavy",
+   "sizeClass": "medium"
+  },
+  "238": {
+   "name": "Shonisaurus sikanniensis",
+   "name_vn": "Ngư long khổng lồ Shonisaurus",
+   "period": "Triassic",
+   "family": "marine_reptile",
+   "loco": "swim",
+   "sizeClass": "colossal"
+  },
+  "239": {
+   "name": "Lystrosaurus murrayi",
+   "name_vn": "Cung thú sống sót kỳ diệu Lystrosaurus",
+   "period": "Triassic",
+   "family": "mammal",
+   "loco": "quad_light",
+   "sizeClass": "small"
+  },
+  "240": {
+   "name": "Eudimorphodon ranzii",
+   "name_vn": "Dực long đuôi dài Eudimorphodon",
+   "period": "Triassic",
+   "family": "pterosaur",
+   "loco": "flap",
+   "sizeClass": "small"
+  },
+  "241": {
+   "name": "Allosaurus fragilis",
+   "name_vn": "Sư tử kỷ Jura Allosaurus",
+   "period": "Jurassic",
+   "family": "theropod",
+   "loco": "biped_heavy",
+   "sizeClass": "large"
+  },
+  "242": {
+   "name": "Stegosaurus stenops",
+   "name_vn": "Khủng long kiếm bản lưng Stegosaurus",
+   "period": "Jurassic",
+   "family": "ornithischian",
+   "loco": "quad_heavy",
+   "sizeClass": "large"
+  },
+  "243": {
+   "name": "Archaeopteryx lithographica",
+   "name_vn": "Chim thủy tổ Archaeopteryx",
+   "period": "Jurassic",
+   "family": "bird",
+   "loco": "flap",
+   "sizeClass": "small"
+  },
+  "244": {
+   "name": "Diplodocus carnegii",
+   "name_vn": "Khủng long đuôi roi Diplodocus",
+   "period": "Jurassic",
+   "family": "sauropod",
+   "loco": "colossal",
+   "sizeClass": "colossal"
+  },
+  "245": {
+   "name": "Liopleurodon ferox",
+   "name_vn": "Bò sát cổ rắn biển Liopleurodon",
+   "period": "Jurassic",
+   "family": "marine_reptile",
+   "loco": "swim",
+   "sizeClass": "large"
+  },
+  "246": {
+   "name": "Triceratops horridus",
+   "name_vn": "Khủng long ba sừng Triceratops",
+   "period": "Cretaceous",
+   "family": "ornithischian",
+   "loco": "quad_heavy",
+   "sizeClass": "large"
+  },
+  "247": {
+   "name": "Velociraptor mongoliensis",
+   "name_vn": "Khủng long lông vũ tốc độ Velociraptor",
+   "period": "Cretaceous",
+   "family": "raptor",
+   "loco": "biped_light",
+   "sizeClass": "small"
+  },
+  "248": {
+   "name": "Quetzalcoatlus northropi",
+   "name_vn": "Chúa tể bầu trời Quetzalcoatlus",
+   "period": "Cretaceous",
+   "family": "pterosaur",
+   "loco": "flap",
+   "sizeClass": "large"
+  },
+  "249": {
+   "name": "Ankylosaurus magniventris",
+   "name_vn": "Xe tăng sống Ankylosaurus",
+   "period": "Cretaceous",
+   "family": "ornithischian",
+   "loco": "quad_heavy",
+   "sizeClass": "large"
+  },
+  "250": {
+   "name": "Titanoboa cerrejonensis",
+   "name_vn": "Siêu trăn khổng lồ Titanoboa",
+   "period": "Paleogene",
+   "family": "snake",
+   "loco": "slither",
+   "sizeClass": "large"
+  },
+  "251": {
+   "name": "Basilosaurus cetoides",
+   "name_vn": "Cá voi cổ đại sát thủ Basilosaurus",
+   "period": "Paleogene",
+   "family": "whale",
+   "loco": "swim",
+   "sizeClass": "colossal"
+  },
+  "252": {
+   "name": "Paraceratherium transouralicum",
+   "name_vn": "Thú khổng lồ không sừng Paraceratherium",
+   "period": "Paleogene",
+   "family": "mammal",
+   "loco": "quad_heavy",
+   "sizeClass": "large"
+  },
+  "253": {
+   "name": "Gastornis gigantea",
+   "name_vn": "Chim khủng bố khổng lồ Gastornis",
+   "period": "Paleogene",
+   "family": "bird",
+   "loco": "biped_heavy",
+   "sizeClass": "medium"
+  },
+  "254": {
+   "name": "Andrewsarchus mongoliensis",
+   "name_vn": "Thú móng guốc ăn thịt Andrewsarchus",
+   "period": "Paleogene",
+   "family": "mammal",
+   "loco": "quad_heavy",
+   "sizeClass": "medium"
+  },
+  "255": {
+   "name": "Hyracotherium (Eohippus)",
+   "name_vn": "Ngựa thủy tổ tí hon Eohippus",
+   "period": "Paleogene",
+   "family": "mammal",
+   "loco": "quad_light",
+   "sizeClass": "small"
+  },
+  "256": {
+   "name": "Livyatan melvillei",
+   "name_vn": "Cá nhà táng sát thủ Livyatan",
+   "period": "Neogene",
+   "family": "whale",
+   "loco": "swim",
+   "sizeClass": "colossal"
+  },
+  "257": {
+   "name": "Phorusrhacos longissimus",
+   "name_vn": "Chim săn mồi Nam Mỹ Phorusrhacos",
+   "period": "Neogene",
+   "family": "bird",
+   "loco": "biped_light",
+   "sizeClass": "medium"
+  },
+  "258": {
+   "name": "Purussaurus brasiliensis",
+   "name_vn": "Cá sấu Caiman khổng lồ Purussaurus",
+   "period": "Neogene",
+   "family": "croc",
+   "loco": "sprawl",
+   "sizeClass": "large"
+  },
+  "259": {
+   "name": "Deinotherium giganteum",
+   "name_vn": "Voi răng cuốc Deinotherium",
+   "period": "Neogene",
+   "family": "elephant",
+   "loco": "quad_heavy",
+   "sizeClass": "large"
+  },
+  "260": {
+   "name": "Australopithecus afarensis (Lucy)",
+   "name_vn": "Vượn người phương Nam Australopithecus",
+   "period": "Neogene",
+   "family": "hominid",
+   "loco": "none",
+   "sizeClass": "medium"
+  },
+  "261": {
+   "name": "Mammuthus primigenius",
+   "name_vn": "Voi Ma mút lông xoăn",
+   "period": "Quaternary",
+   "family": "elephant",
+   "loco": "quad_heavy",
+   "sizeClass": "large"
+  },
+  "262": {
+   "name": "Megatherium americanum",
+   "name_vn": "Lười đất khổng lồ Megatherium",
+   "period": "Quaternary",
+   "family": "mammal",
+   "loco": "quad_heavy",
+   "sizeClass": "large"
+  },
+  "263": {
+   "name": "Coelodonta antiquitatis",
+   "name_vn": "Tê giác lông mượt Coelodonta",
+   "period": "Quaternary",
+   "family": "mammal",
+   "loco": "quad_heavy",
+   "sizeClass": "medium"
+  },
+  "264": {
+   "name": "Raphus cucullatus",
+   "name_vn": "Chim Dodo đảo Mauritius",
+   "period": "Quaternary",
+   "family": "bird",
+   "loco": "biped_light",
+   "sizeClass": "small"
+  },
+  "301": {
+   "name": "The Sun (Sol)",
+   "name_vn": "Mặt Trời (Ngôi sao lùn vàng G2V)",
+   "period": "Cosmos",
+   "family": "cosmos",
+   "loco": "none",
+   "sizeClass": "n/a"
+  },
+  "302": {
+   "name": "The Moon (Luna)",
+   "name_vn": "Mặt Trăng (Vệ tinh tự nhiên của Trái Đất)",
+   "period": "Cosmos",
+   "family": "cosmos",
+   "loco": "none",
+   "sizeClass": "n/a"
+  },
+  "303": {
+   "name": "Mars",
+   "name_vn": "Hành tinh Đỏ Sao Hỏa",
+   "period": "Cosmos",
+   "family": "cosmos",
+   "loco": "none",
+   "sizeClass": "n/a"
+  },
+  "304": {
+   "name": "Jupiter",
+   "name_vn": "Vua hành tinh khí Sao Mộc",
+   "period": "Cosmos",
+   "family": "cosmos",
+   "loco": "none",
+   "sizeClass": "n/a"
+  },
+  "305": {
+   "name": "Saturn",
+   "name_vn": "Chúa tể vành đai Sao Thổ",
+   "period": "Cosmos",
+   "family": "cosmos",
+   "loco": "none",
+   "sizeClass": "n/a"
+  },
+  "306": {
+   "name": "Chicxulub Impactor",
+   "name_vn": "Thiên thạch hủy diệt Chicxulub",
+   "period": "Cosmos",
+   "family": "cosmos",
+   "loco": "none",
+   "sizeClass": "n/a"
+  },
+  "307": {
+   "name": "Sagittarius A* (Supermassive Black Hole)",
+   "name_vn": "Hố đen siêu khối lượng Sagittarius A*",
+   "period": "Cosmos",
+   "family": "cosmos",
+   "loco": "none",
+   "sizeClass": "n/a"
+  },
+  "308": {
+   "name": "1P/Halley Comet",
+   "name_vn": "Sao chổi chu kỳ Halley",
+   "period": "Cosmos",
+   "family": "cosmos",
+   "loco": "none",
+   "sizeClass": "n/a"
+  },
+  "309": {
+   "name": "Venus",
+   "name_vn": "Hành tinh nhà kính Sao Kim",
+   "period": "Cosmos",
+   "family": "cosmos",
+   "loco": "none",
+   "sizeClass": "n/a"
+  },
+  "310": {
+   "name": "Uranus",
+   "name_vn": "Người khổng lồ băng nghiêng trục Sao Thiên Vương",
+   "period": "Cosmos",
+   "family": "cosmos",
+   "loco": "none",
+   "sizeClass": "n/a"
+  },
+  "311": {
+   "name": "Europa (Moon of Jupiter)",
+   "name_vn": "Mặt trăng đại dương ngầm Europa",
+   "period": "Cosmos",
+   "family": "cosmos",
+   "loco": "none",
+   "sizeClass": "n/a"
+  },
+  "312": {
+   "name": "Millisecond Pulsar",
+   "name_vn": "Sao Neutron xung từ Pulsar",
+   "period": "Cosmos",
+   "family": "cosmos",
+   "loco": "none",
+   "sizeClass": "n/a"
+  },
+  "999": {
+   "name": "Homo sapiens",
+   "name_vn": "Người tinh khôn hiện đại",
+   "period": "Quaternary",
+   "family": "hominid",
+   "loco": "none",
+   "sizeClass": "medium"
+  }
+ },
+ "sounds": [
+  {
+   "id": "trans.login_success",
+   "group": "trans",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Soft cinematic intro swell: a warm low airy whoosh rising gently and settling into a soft deep thump, subtle game menu sound. No music, no voice.",
+   "duration": 1.4,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "trans/login_success_1.mp3",
+    "trans/login_success_2.mp3"
+   ],
+   "vn": "Luồng gió ấm dâng lên rồi chạm nhẹ"
+  },
+  {
+   "id": "trans.logout",
+   "group": "trans",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Soft descending airy whoosh fading out, gentle closing, subtle game UI sound. No music, no voice.",
+   "duration": 0.9,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "trans/logout_1.mp3",
+    "trans/logout_2.mp3"
+   ],
+   "vn": "Gió hạ xuống, nhỏ dần"
+  },
+  {
+   "id": "trans.globe_to_ground",
+   "group": "trans",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Deep swooping descent whoosh: rushing air diving down from the sky, then a soft low thump landing on the earth, cinematic. No music, no voice.",
+   "duration": 1.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "trans/globe_to_ground_1.mp3",
+    "trans/globe_to_ground_2.mp3"
+   ],
+   "vn": "Lao xuống từ trời, chạm đất nhẹ"
+  },
+  {
+   "id": "trans.ground_to_globe",
+   "group": "trans",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Airy rising whoosh pulling up and away into open sky, ending in quiet calm air, cinematic. No music, no voice.",
+   "duration": 1.4,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "trans/ground_to_globe_1.mp3",
+    "trans/ground_to_globe_2.mp3"
+   ],
+   "vn": "Kéo vút lên trời, lặng dần"
+  },
+  {
+   "id": "trans.period_change",
+   "group": "trans",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Deep-time warp transition: a low rumbling swirl like rewinding the ages, layered rocky grinding, resolving into a soft geological thud, cinematic. No music, no voice.",
+   "duration": 1.6,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "trans/period_change_1.mp3",
+    "trans/period_change_2.mp3"
+   ],
+   "vn": "Xoáy thời gian trầm, đá nghiến, kết bằng tiếng đất"
+  },
+  {
+   "id": "trans.planet_switch",
+   "group": "trans",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Space travel transition: a smooth low hum swelling with a soft airy whoosh, then fading into silence, cinematic, no beeps. No music, no voice.",
+   "duration": 1.6,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "trans/planet_switch_1.mp3",
+    "trans/planet_switch_2.mp3"
+   ],
+   "vn": "Ù trầm vũ trụ dâng lên rồi tắt"
+  },
+  {
+   "id": "trans.creature_focus",
+   "group": "trans",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Quick smooth camera swoosh, soft and short, subtle. No music, no voice.",
+   "duration": 0.7,
+   "prompt_influence": 0.5,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "trans/creature_focus_1.mp3",
+    "trans/creature_focus_2.mp3"
+   ],
+   "vn": "Vút ngắn, mềm"
+  },
+  {
+   "id": "trans.page_swap",
+   "group": "trans",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Soft page slide transition: a smooth paper-like swipe with a light tap at the end, subtle UI sound. No music, no voice.",
+   "duration": 0.6,
+   "prompt_influence": 0.5,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "trans/page_swap_1.mp3",
+    "trans/page_swap_2.mp3"
+   ],
+   "vn": "Lật trang giấy nhẹ"
+  },
+  {
+   "id": "ui.modal_open",
+   "group": "ui",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Soft wooden drawer sliding open with a light airy whoosh, subtle UI sound, short. No music, no voice.",
+   "duration": 0.5,
+   "prompt_influence": 0.55,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "ui/modal_open_1.mp3",
+    "ui/modal_open_2.mp3"
+   ],
+   "vn": "Ngăn kéo gỗ mở"
+  },
+  {
+   "id": "ui.modal_close",
+   "group": "ui",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Soft wooden drawer sliding shut with a gentle tap, subtle UI sound, short. No music, no voice.",
+   "duration": 0.5,
+   "prompt_influence": 0.55,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "ui/modal_close_1.mp3",
+    "ui/modal_close_2.mp3"
+   ],
+   "vn": "Ngăn kéo gỗ đóng"
+  },
+  {
+   "id": "ui.click",
+   "group": "ui",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Tiny soft wooden click, dry, very short UI tap. No music, no voice.",
+   "duration": 0.5,
+   "prompt_influence": 0.6,
+   "loop": false,
+   "variants": 3,
+   "post": "oneshot",
+   "files": [
+    "ui/click_1.mp3",
+    "ui/click_2.mp3",
+    "ui/click_3.mp3"
+   ],
+   "vn": "Tách gỗ nhỏ"
+  },
+  {
+   "id": "ui.toggle",
+   "group": "ui",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Small soft switch flick, dry and subtle, very short. No music, no voice.",
+   "duration": 0.5,
+   "prompt_influence": 0.6,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "ui/toggle_1.mp3",
+    "ui/toggle_2.mp3"
+   ],
+   "vn": "Gạt công tắc nhẹ"
+  },
+  {
+   "id": "ui.error",
+   "group": "ui",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Low dull wooden knock, two soft taps, short and gentle, not harsh. No music, no voice.",
+   "duration": 0.5,
+   "prompt_influence": 0.55,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "ui/error_1.mp3",
+    "ui/error_2.mp3"
+   ],
+   "vn": "Gõ gỗ đục 2 tiếng"
+  },
+  {
+   "id": "ui.purchase",
+   "group": "ui",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Satisfying fossil reveal: a stone chip cracking open followed by a warm soft bell tone, short. No music, no voice.",
+   "duration": 1.0,
+   "prompt_influence": 0.5,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "ui/purchase_1.mp3",
+    "ui/purchase_2.mp3"
+   ],
+   "vn": "Đá vỡ lộ hóa thạch + chuông ấm"
+  },
+  {
+   "id": "ui.not_enough",
+   "group": "ui",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Soft hollow wooden clunk with a slight downward tone, short and gentle. No music, no voice.",
+   "duration": 0.6,
+   "prompt_influence": 0.55,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "ui/not_enough_1.mp3",
+    "ui/not_enough_2.mp3"
+   ],
+   "vn": "Cộc gỗ rỗng, hơi trùng xuống"
+  },
+  {
+   "id": "lan.room_created",
+   "group": "lan",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Heavy stone tablet sliding into place with a warm low resonance, short. No music, no voice.",
+   "duration": 1.0,
+   "prompt_influence": 0.5,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "lan/room_created_1.mp3",
+    "lan/room_created_2.mp3"
+   ],
+   "vn": "Phiến đá trượt vào chỗ"
+  },
+  {
+   "id": "ui.pin_key",
+   "group": "ui",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Tiny stone tile tap, dry, very short. No music, no voice.",
+   "duration": 0.5,
+   "prompt_influence": 0.6,
+   "loop": false,
+   "variants": 4,
+   "post": "oneshot",
+   "files": [
+    "ui/pin_key_1.mp3",
+    "ui/pin_key_2.mp3",
+    "ui/pin_key_3.mp3",
+    "ui/pin_key_4.mp3"
+   ],
+   "vn": "Gõ viên đá nhỏ"
+  },
+  {
+   "id": "lan.pin_ok",
+   "group": "lan",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Two soft ascending wooden marimba notes, short confirmation sound. No music, no voice.",
+   "duration": 0.6,
+   "prompt_influence": 0.55,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "lan/pin_ok_1.mp3",
+    "lan/pin_ok_2.mp3"
+   ],
+   "vn": "2 nốt gỗ đi lên"
+  },
+  {
+   "id": "lan.player_join",
+   "group": "lan",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Bright pebble dropping into water, a soft pluck, short. No music, no voice.",
+   "duration": 0.5,
+   "prompt_influence": 0.55,
+   "loop": false,
+   "variants": 3,
+   "post": "oneshot",
+   "files": [
+    "lan/player_join_1.mp3",
+    "lan/player_join_2.mp3",
+    "lan/player_join_3.mp3"
+   ],
+   "vn": "Sỏi rơi xuống nước"
+  },
+  {
+   "id": "lan.player_leave",
+   "group": "lan",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Soft muted reverse pluck, faint and short. No music, no voice.",
+   "duration": 0.5,
+   "prompt_influence": 0.55,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "lan/player_leave_1.mp3",
+    "lan/player_leave_2.mp3"
+   ],
+   "vn": "Tiếng búng ngược, nhỏ"
+  },
+  {
+   "id": "lan.team_switch",
+   "group": "lan",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Wooden game token sliding quickly across a board, short. No music, no voice.",
+   "duration": 0.5,
+   "prompt_influence": 0.55,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "lan/team_switch_1.mp3",
+    "lan/team_switch_2.mp3"
+   ],
+   "vn": "Quân cờ gỗ trượt"
+  },
+  {
+   "id": "trans.game_start",
+   "group": "trans",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Single deep tribal drum hit with a rising airy whoosh leading forward, energetic but short, no melody. No music, no voice.",
+   "duration": 1.6,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "trans/game_start_1.mp3",
+    "trans/game_start_2.mp3"
+   ],
+   "vn": "1 tiếng trống trầm + gió vút tới"
+  },
+  {
+   "id": "lan.vote_open",
+   "group": "lan",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Soft bone wind-chime rustle, gentle and inviting, short. No music, no voice.",
+   "duration": 0.9,
+   "prompt_influence": 0.5,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "lan/vote_open_1.mp3",
+    "lan/vote_open_2.mp3"
+   ],
+   "vn": "Chuông xương lắc nhẹ"
+  },
+  {
+   "id": "lan.vote_cast",
+   "group": "lan",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short dry bone click, satisfying. No music, no voice.",
+   "duration": 0.5,
+   "prompt_influence": 0.6,
+   "loop": false,
+   "variants": 3,
+   "post": "oneshot",
+   "files": [
+    "lan/vote_cast_1.mp3",
+    "lan/vote_cast_2.mp3",
+    "lan/vote_cast_3.mp3"
+   ],
+   "vn": "Tách xương khô"
+  },
+  {
+   "id": "trans.creature_reveal",
+   "group": "trans",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Dramatic reveal: a deep drum hit with an earthy rumble swelling up, then a short pause, no melody. No music, no voice.",
+   "duration": 1.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "trans/creature_reveal_1.mp3",
+    "trans/creature_reveal_2.mp3"
+   ],
+   "vn": "Trống trầm + đất rền dâng lên"
+  },
+  {
+   "id": "trans.to_question",
+   "group": "trans",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Quick card flip whoosh with a soft paper snap, short. No music, no voice.",
+   "duration": 0.6,
+   "prompt_influence": 0.55,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "trans/to_question_1.mp3",
+    "trans/to_question_2.mp3"
+   ],
+   "vn": "Lật thẻ giấy"
+  },
+  {
+   "id": "lan.tick",
+   "group": "lan",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Soft wooden clock tick, dry, very short. No music, no voice.",
+   "duration": 0.5,
+   "prompt_influence": 0.6,
+   "loop": false,
+   "variants": 3,
+   "post": "oneshot",
+   "files": [
+    "lan/tick_1.mp3",
+    "lan/tick_2.mp3",
+    "lan/tick_3.mp3"
+   ],
+   "vn": "Tích gỗ"
+  },
+  {
+   "id": "lan.tick_urgent",
+   "group": "lan",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Tense wooden clock tick layered with a low soft heartbeat thump, very short. No music, no voice.",
+   "duration": 0.5,
+   "prompt_influence": 0.6,
+   "loop": false,
+   "variants": 3,
+   "post": "oneshot",
+   "files": [
+    "lan/tick_urgent_1.mp3",
+    "lan/tick_urgent_2.mp3",
+    "lan/tick_urgent_3.mp3"
+   ],
+   "vn": "Tích gỗ + nhịp tim trầm"
+  },
+  {
+   "id": "lan.time_up",
+   "group": "lan",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Wooden block knock followed by a short muted low gong. No music, no voice.",
+   "duration": 1.0,
+   "prompt_influence": 0.5,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "lan/time_up_1.mp3",
+    "lan/time_up_2.mp3"
+   ],
+   "vn": "Gõ mõ + cồng trầm ngắn"
+  },
+  {
+   "id": "lan.answer_lock",
+   "group": "lan",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Firm satisfying click of a stone button being pressed down, short. No music, no voice.",
+   "duration": 0.5,
+   "prompt_influence": 0.6,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "lan/answer_lock_1.mp3",
+    "lan/answer_lock_2.mp3"
+   ],
+   "vn": "Nhấn nút đá chắc tay"
+  },
+  {
+   "id": "lan.all_answered",
+   "group": "lan",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Two warm rising wooden chime notes, short. No music, no voice.",
+   "duration": 0.7,
+   "prompt_influence": 0.55,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "lan/all_answered_1.mp3",
+    "lan/all_answered_2.mp3"
+   ],
+   "vn": "2 nốt chuông gỗ ấm"
+  },
+  {
+   "id": "trans.answer_reveal",
+   "group": "trans",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Three quick soft drum taps building to a reveal hit, short. No music, no voice.",
+   "duration": 1.2,
+   "prompt_influence": 0.5,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "trans/answer_reveal_1.mp3",
+    "trans/answer_reveal_2.mp3"
+   ],
+   "vn": "3 tiếng trống nhỏ → 1 tiếng mở"
+  },
+  {
+   "id": "lan.correct",
+   "group": "lan",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Bright warm marimba up-chime, two notes, cheerful, short. No music, no voice.",
+   "duration": 0.8,
+   "prompt_influence": 0.55,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "lan/correct_1.mp3",
+    "lan/correct_2.mp3"
+   ],
+   "vn": "Marimba 2 nốt vui"
+  },
+  {
+   "id": "lan.wrong",
+   "group": "lan",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Low soft wooden thud with a gentle descending tone, short, not harsh. No music, no voice.",
+   "duration": 0.7,
+   "prompt_influence": 0.55,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "lan/wrong_1.mp3",
+    "lan/wrong_2.mp3"
+   ],
+   "vn": "Cộc gỗ trầm đi xuống"
+  },
+  {
+   "id": "lan.streak",
+   "group": "lan",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Quick ascending three-note wooden chime, playful, short. No music, no voice.",
+   "duration": 0.9,
+   "prompt_influence": 0.55,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "lan/streak_1.mp3",
+    "lan/streak_2.mp3"
+   ],
+   "vn": "3 nốt gỗ đi lên"
+  },
+  {
+   "id": "trans.to_action_vote",
+   "group": "trans",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Tension riser: a soft rising airy whoosh over a low drum swell, short. No music, no voice.",
+   "duration": 1.2,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "trans/to_action_vote_1.mp3",
+    "trans/to_action_vote_2.mp3"
+   ],
+   "vn": "Gió dâng + trống trầm căng"
+  },
+  {
+   "id": "trans.battle_start",
+   "group": "trans",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Heavy primal war drum hit with a low rumbling tail. No music, no voice.",
+   "duration": 1.4,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "trans/battle_start_1.mp3",
+    "trans/battle_start_2.mp3"
+   ],
+   "vn": "Trống trận nặng + rền"
+  },
+  {
+   "id": "trans.round_end",
+   "group": "trans",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Settling whoosh fading into calm, soft. No music, no voice.",
+   "duration": 1.0,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "trans/round_end_1.mp3",
+    "trans/round_end_2.mp3"
+   ],
+   "vn": "Gió lắng xuống"
+  },
+  {
+   "id": "lan.paused",
+   "group": "lan",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Tape-stop slowdown of a low drone, short. No music, no voice.",
+   "duration": 0.8,
+   "prompt_influence": 0.5,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "lan/paused_1.mp3",
+    "lan/paused_2.mp3"
+   ],
+   "vn": "Băng chậm dần rồi dừng"
+  },
+  {
+   "id": "lan.resumed",
+   "group": "lan",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Reverse tape spin-up into a low drone, short. No music, no voice.",
+   "duration": 0.8,
+   "prompt_influence": 0.5,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "lan/resumed_1.mp3",
+    "lan/resumed_2.mp3"
+   ],
+   "vn": "Băng quay nhanh dần"
+  },
+  {
+   "id": "trans.match_victory",
+   "group": "trans",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Triumphant primal drum flourish building to a big resonant hit with a short warm horn-like swell, celebratory, no melody, no crowd. No music, no voice.",
+   "duration": 2.5,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "trans/match_victory_1.mp3",
+    "trans/match_victory_2.mp3"
+   ],
+   "vn": "Trống chiến thắng + tù và ấm"
+  },
+  {
+   "id": "trans.match_defeat",
+   "group": "trans",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Somber low horn-like drone with a slow heavy drum hit, fading out, no crowd. No music, no voice.",
+   "duration": 2.5,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "trans/match_defeat_1.mp3",
+    "trans/match_defeat_2.mp3"
+   ],
+   "vn": "Tù và trầm buồn + trống chậm"
+  },
+  {
+   "id": "lan.player_done",
+   "group": "lan",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short warm wooden chime flourish, three gentle notes. No music, no voice.",
+   "duration": 1.0,
+   "prompt_influence": 0.5,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "lan/player_done_1.mp3",
+    "lan/player_done_2.mp3"
+   ],
+   "vn": "3 nốt chuông gỗ ấm"
+  },
+  {
+   "id": "lan.forfeit",
+   "group": "lan",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Two low wooden alarm knocks followed by a descending tone. No music, no voice.",
+   "duration": 1.0,
+   "prompt_influence": 0.5,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "lan/forfeit_1.mp3",
+    "lan/forfeit_2.mp3"
+   ],
+   "vn": "2 tiếng gõ báo động + đi xuống"
+  },
+  {
+   "id": "lan.tally",
+   "group": "lan",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Rapid tiny wooden bead clicks counting up, short. No music, no voice.",
+   "duration": 1.2,
+   "prompt_influence": 0.55,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "lan/tally_1.mp3",
+    "lan/tally_2.mp3"
+   ],
+   "vn": "Hạt gỗ lách cách đếm"
+  },
+  {
+   "id": "lan.room_closed",
+   "group": "lan",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Heavy stone door closing with a deep soft thud. No music, no voice.",
+   "duration": 1.2,
+   "prompt_influence": 0.5,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "lan/room_closed_1.mp3",
+    "lan/room_closed_2.mp3"
+   ],
+   "vn": "Cửa đá đóng"
+  },
+  {
+   "id": "trans.march_start",
+   "group": "trans",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Light wooden board-game rattle with a rising whoosh as game pieces start moving. No music, no voice.",
+   "duration": 1.0,
+   "prompt_influence": 0.5,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "trans/march_start_1.mp3",
+    "trans/march_start_2.mp3"
+   ],
+   "vn": "Lách cách bàn cờ + gió vút"
+  },
+  {
+   "id": "march.hop_land",
+   "group": "march",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Small wooden game token landing on a wooden board, single dry tock. No music, no voice.",
+   "duration": 0.5,
+   "prompt_influence": 0.6,
+   "loop": false,
+   "variants": 4,
+   "post": "oneshot",
+   "files": [
+    "march/hop_land_1.mp3",
+    "march/hop_land_2.mp3",
+    "march/hop_land_3.mp3",
+    "march/hop_land_4.mp3"
+   ],
+   "vn": "Quân cờ gỗ đáp 'cộc'"
+  },
+  {
+   "id": "march.tile_arrive",
+   "group": "march",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Heavier wooden token thunk settling onto a board square, with a soft short whoosh. No music, no voice.",
+   "duration": 0.7,
+   "prompt_influence": 0.55,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "march/tile_arrive_1.mp3",
+    "march/tile_arrive_2.mp3"
+   ],
+   "vn": "Quân cờ đặt hẳn xuống ô"
+  },
+  {
+   "id": "boss.appear",
+   "group": "boss",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Distant heavy footsteps approaching through the ground with a slowly rising low rumble, ominous, no roar. No music, no voice.",
+   "duration": 2.5,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "boss/appear_1.mp3",
+    "boss/appear_2.mp3"
+   ],
+   "vn": "Bước chân nặng từ xa + rền dâng"
+  },
+  {
+   "id": "boss.final_appear",
+   "group": "boss",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A very distant huge roar echoing across a valley, then deep earth-shaking footsteps approaching, ominous. No music, no voice.",
+   "duration": 3.0,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "boss/final_appear_1.mp3",
+    "boss/final_appear_2.mp3"
+   ],
+   "vn": "Gầm vọng xa + bước rung đất"
+  },
+  {
+   "id": "boss.defeated",
+   "group": "boss",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Massive creature collapsing to the ground: heavy body thud, dust skid and scattering gravel. No music, no voice.",
+   "duration": 1.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "boss/defeated_1.mp3",
+    "boss/defeated_2.mp3"
+   ],
+   "vn": "Thân to đổ xuống, sỏi văng"
+  },
+  {
+   "id": "boss.special_charge",
+   "group": "boss",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Ominous deep growl-like rumble building, ground trembling, heavy breathing, tension rising. No music, no voice.",
+   "duration": 1.5,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "boss/special_charge_1.mp3",
+    "boss/special_charge_2.mp3"
+   ],
+   "vn": "Rền trầm dâng, đất rung"
+  },
+  {
+   "id": "boss.special_impact",
+   "group": "boss",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Massive sweeping strike hitting two targets: two heavy impacts in quick succession with debris. No music, no voice.",
+   "duration": 1.4,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "boss/special_impact_1.mp3",
+    "boss/special_impact_2.mp3"
+   ],
+   "vn": "2 cú va nặng liên tiếp"
+  },
+  {
+   "id": "atk.bite_windup",
+   "group": "atk",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A big reptile's jaws creaking wide open with a sharp wet inhale. Close, dry, punchy one-shot. No music, no voice.",
+   "duration": 0.6,
+   "prompt_influence": 0.5,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "atk/bite_windup_1.mp3",
+    "atk/bite_windup_2.mp3"
+   ],
+   "vn": "Hàm há ra + hít vào"
+  },
+  {
+   "id": "atk.heavy_windup",
+   "group": "atk",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A huge creature's low rumble building in its chest, jaw creaking open slowly. Close, dry, punchy one-shot. No music, no voice.",
+   "duration": 1.0,
+   "prompt_influence": 0.5,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "atk/heavy_windup_1.mp3",
+    "atk/heavy_windup_2.mp3"
+   ],
+   "vn": "Rền trong ngực + hàm kẽo kẹt"
+  },
+  {
+   "id": "atk.claw_windup",
+   "group": "atk",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Quick scrape of hard claws across stone with a short hiss of air. Close, dry, punchy one-shot. No music, no voice.",
+   "duration": 0.5,
+   "prompt_influence": 0.5,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "atk/claw_windup_1.mp3",
+    "atk/claw_windup_2.mp3"
+   ],
+   "vn": "Vuốt cào đá"
+  },
+  {
+   "id": "atk.ram_windup",
+   "group": "atk",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Heavy feet scraping dirt backwards and a forceful snort, preparing to charge. Close, dry, punchy one-shot. No music, no voice.",
+   "duration": 0.8,
+   "prompt_influence": 0.5,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "atk/ram_windup_1.mp3",
+    "atk/ram_windup_2.mp3"
+   ],
+   "vn": "Cào đất + khịt mũi"
+  },
+  {
+   "id": "atk.stomp_windup",
+   "group": "atk",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A huge creature rearing up: creaking strain and shifting weight, low rumble of effort. Close, dry, punchy one-shot. No music, no voice.",
+   "duration": 0.8,
+   "prompt_influence": 0.5,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "atk/stomp_windup_1.mp3",
+    "atk/stomp_windup_2.mp3"
+   ],
+   "vn": "Chồm lên, kẽo kẹt"
+  },
+  {
+   "id": "atk.tail_windup",
+   "group": "atk",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Creak and rustle of a heavy tail coiling to swing. Close, dry, punchy one-shot. No music, no voice.",
+   "duration": 0.5,
+   "prompt_influence": 0.5,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "atk/tail_windup_1.mp3",
+    "atk/tail_windup_2.mp3"
+   ],
+   "vn": "Đuôi cuộn lấy đà"
+  },
+  {
+   "id": "atk.whoosh_lunge",
+   "group": "atk",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Fast short body lunge whoosh. Close, dry, punchy one-shot. No music, no voice.",
+   "duration": 0.5,
+   "prompt_influence": 0.55,
+   "loop": false,
+   "variants": 3,
+   "post": "oneshot",
+   "files": [
+    "atk/whoosh_lunge_1.mp3",
+    "atk/whoosh_lunge_2.mp3",
+    "atk/whoosh_lunge_3.mp3"
+   ],
+   "vn": "Vút lao người"
+  },
+  {
+   "id": "atk.whoosh_swipe",
+   "group": "atk",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Sharp fast air swipe. Close, dry, punchy one-shot. No music, no voice.",
+   "duration": 0.5,
+   "prompt_influence": 0.55,
+   "loop": false,
+   "variants": 3,
+   "post": "oneshot",
+   "files": [
+    "atk/whoosh_swipe_1.mp3",
+    "atk/whoosh_swipe_2.mp3",
+    "atk/whoosh_swipe_3.mp3"
+   ],
+   "vn": "Vút quét nhanh"
+  },
+  {
+   "id": "atk.whoosh_heavy",
+   "group": "atk",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Heavy body charging forward: deep rushing air with a thudding step. Close, dry, punchy one-shot. No music, no voice.",
+   "duration": 0.8,
+   "prompt_influence": 0.5,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "atk/whoosh_heavy_1.mp3",
+    "atk/whoosh_heavy_2.mp3"
+   ],
+   "vn": "Thân nặng lao tới"
+  },
+  {
+   "id": "atk.whoosh_tail",
+   "group": "atk",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Heavy tail whipping through the air, deep fast whoosh. Close, dry, punchy one-shot. No music, no voice.",
+   "duration": 0.6,
+   "prompt_influence": 0.55,
+   "loop": false,
+   "variants": 3,
+   "post": "oneshot",
+   "files": [
+    "atk/whoosh_tail_1.mp3",
+    "atk/whoosh_tail_2.mp3",
+    "atk/whoosh_tail_3.mp3"
+   ],
+   "vn": "Đuôi quất gió"
+  },
+  {
+   "id": "atk.bite_impact",
+   "group": "atk",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Powerful jaws snapping shut on thick hide: teeth crunch and a meaty thud. Close, dry, punchy one-shot. No music, no voice.",
+   "duration": 0.6,
+   "prompt_influence": 0.5,
+   "loop": false,
+   "variants": 4,
+   "post": "oneshot",
+   "files": [
+    "atk/bite_impact_1.mp3",
+    "atk/bite_impact_2.mp3",
+    "atk/bite_impact_3.mp3",
+    "atk/bite_impact_4.mp3"
+   ],
+   "vn": "Hàm đớp, răng nghiến"
+  },
+  {
+   "id": "atk.heavy_bite_impact",
+   "group": "atk",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Crushing bite on armored bone: deep crunch and cracking, heavy. Close, dry, punchy one-shot. No music, no voice.",
+   "duration": 0.8,
+   "prompt_influence": 0.5,
+   "loop": false,
+   "variants": 4,
+   "post": "oneshot",
+   "files": [
+    "atk/heavy_bite_impact_1.mp3",
+    "atk/heavy_bite_impact_2.mp3",
+    "atk/heavy_bite_impact_3.mp3",
+    "atk/heavy_bite_impact_4.mp3"
+   ],
+   "vn": "Cắn vỡ giáp xương"
+  },
+  {
+   "id": "atk.claw_impact",
+   "group": "atk",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Sharp claws raking tough leathery hide, a quick tearing scratch. Close, dry, punchy one-shot. No music, no voice.",
+   "duration": 0.5,
+   "prompt_influence": 0.5,
+   "loop": false,
+   "variants": 4,
+   "post": "oneshot",
+   "files": [
+    "atk/claw_impact_1.mp3",
+    "atk/claw_impact_2.mp3",
+    "atk/claw_impact_3.mp3",
+    "atk/claw_impact_4.mp3"
+   ],
+   "vn": "Vuốt cào da"
+  },
+  {
+   "id": "atk.ram_impact",
+   "group": "atk",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Massive horned head ramming into a big body: deep bone thud. Close, dry, punchy one-shot. No music, no voice.",
+   "duration": 0.7,
+   "prompt_influence": 0.5,
+   "loop": false,
+   "variants": 4,
+   "post": "oneshot",
+   "files": [
+    "atk/ram_impact_1.mp3",
+    "atk/ram_impact_2.mp3",
+    "atk/ram_impact_3.mp3",
+    "atk/ram_impact_4.mp3"
+   ],
+   "vn": "Sừng húc, xương va"
+  },
+  {
+   "id": "atk.stomp_impact",
+   "group": "atk",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Colossal foot slamming the ground: deep earth boom with rattling debris. Close, dry, punchy one-shot. No music, no voice.",
+   "duration": 1.0,
+   "prompt_influence": 0.5,
+   "loop": false,
+   "variants": 3,
+   "post": "oneshot",
+   "files": [
+    "atk/stomp_impact_1.mp3",
+    "atk/stomp_impact_2.mp3",
+    "atk/stomp_impact_3.mp3"
+   ],
+   "vn": "Dậm đất, đá rung"
+  },
+  {
+   "id": "atk.tail_impact",
+   "group": "atk",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Spiked tail smashing into a body: thick thud with a sharp crack. Close, dry, punchy one-shot. No music, no voice.",
+   "duration": 0.6,
+   "prompt_influence": 0.5,
+   "loop": false,
+   "variants": 4,
+   "post": "oneshot",
+   "files": [
+    "atk/tail_impact_1.mp3",
+    "atk/tail_impact_2.mp3",
+    "atk/tail_impact_3.mp3",
+    "atk/tail_impact_4.mp3"
+   ],
+   "vn": "Đuôi gai đập trúng"
+  },
+  {
+   "id": "atk.weight_small",
+   "group": "atk",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Light soft body thump, low-mid. Close, dry, punchy one-shot. No music, no voice.",
+   "duration": 0.5,
+   "prompt_influence": 0.55,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "atk/weight_small_1.mp3",
+    "atk/weight_small_2.mp3"
+   ],
+   "vn": "Thịch nhẹ"
+  },
+  {
+   "id": "atk.weight_medium",
+   "group": "atk",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Solid deep body thump. Close, dry, punchy one-shot. No music, no voice.",
+   "duration": 0.6,
+   "prompt_influence": 0.55,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "atk/weight_medium_1.mp3",
+    "atk/weight_medium_2.mp3"
+   ],
+   "vn": "Thịch chắc"
+  },
+  {
+   "id": "atk.weight_large",
+   "group": "atk",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Heavy deep thud of a large body being hit, sub-bass. Close, dry, punchy one-shot. No music, no voice.",
+   "duration": 0.8,
+   "prompt_influence": 0.55,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "atk/weight_large_1.mp3",
+    "atk/weight_large_2.mp3"
+   ],
+   "vn": "Uỳnh trầm"
+  },
+  {
+   "id": "atk.weight_colossal",
+   "group": "atk",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Earth-shaking sub-bass boom with a short rumble tail. Close, dry, punchy one-shot. No music, no voice.",
+   "duration": 1.2,
+   "prompt_influence": 0.55,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "atk/weight_colossal_1.mp3",
+    "atk/weight_colossal_2.mp3"
+   ],
+   "vn": "Ầm rung đất"
+  },
+  {
+   "id": "atk.crit",
+   "group": "atk",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Bone armor cracking and shattering: a sharp crack with crumbling fragments. Close, dry, punchy one-shot. No music, no voice.",
+   "duration": 0.7,
+   "prompt_influence": 0.5,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "atk/crit_1.mp3",
+    "atk/crit_2.mp3"
+   ],
+   "vn": "Giáp xương nứt vỡ"
+  },
+  {
+   "id": "atk.miss",
+   "group": "atk",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A fast whoosh that misses, airy and quick. Close, dry, punchy one-shot. No music, no voice.",
+   "duration": 0.5,
+   "prompt_influence": 0.55,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "atk/miss_1.mp3",
+    "atk/miss_2.mp3"
+   ],
+   "vn": "Vút hụt"
+  },
+  {
+   "id": "atk.special_charge",
+   "group": "atk",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Rising low rumble of a giant creature gathering strength: deep heavy breathing, ground trembling, tension building. No music, no voice.",
+   "duration": 1.2,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "atk/special_charge_1.mp3",
+    "atk/special_charge_2.mp3"
+   ],
+   "vn": "Gồng sức: thở nặng, đất rung"
+  },
+  {
+   "id": "atk.sp_theropod",
+   "group": "atk",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Tyrant's devastating bite: huge jaws slam shut with a bone-shattering crunch and a heavy body impact. No music, no voice.",
+   "duration": 1.5,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "atk/sp_theropod_1.mp3",
+    "atk/sp_theropod_2.mp3"
+   ],
+   "vn": "Cú cắn bạo chúa"
+  },
+  {
+   "id": "atk.sp_spino",
+   "group": "atk",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Frenzied swamp strike: water splashes, rapid snapping jaws and a claw slash, ending in a heavy hit. No music, no voice.",
+   "duration": 1.5,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "atk/sp_spino_1.mp3",
+    "atk/sp_spino_2.mp3"
+   ],
+   "vn": "Cuồng nộ đầm lầy: nước, đớp, cào"
+  },
+  {
+   "id": "atk.sp_horn",
+   "group": "atk",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Armored charge: thundering gallop building into a massive horn impact with a bone crack. No music, no voice.",
+   "duration": 1.5,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "atk/sp_horn_1.mp3",
+    "atk/sp_horn_2.mp3"
+   ],
+   "vn": "Phi nước đại → húc sừng"
+  },
+  {
+   "id": "atk.sp_raptor",
+   "group": "atk",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Pack ambush: a leap whoosh then several quick claw slashes from different sides, hissing. No music, no voice.",
+   "duration": 1.5,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "atk/sp_raptor_1.mp3",
+    "atk/sp_raptor_2.mp3"
+   ],
+   "vn": "Phóng lên + nhiều nhát vuốt"
+  },
+  {
+   "id": "atk.sp_tail",
+   "group": "atk",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Spinning spiked tail: two whirling whooshes ending in a brutal spike impact. No music, no voice.",
+   "duration": 1.5,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "atk/sp_tail_1.mp3",
+    "atk/sp_tail_2.mp3"
+   ],
+   "vn": "Xoáy đuôi gai 2 vòng"
+  },
+  {
+   "id": "atk.sp_stomp",
+   "group": "atk",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Titanic stomp quake: colossal ground boom, rolling rumble and falling rocks. No music, no voice.",
+   "duration": 2.0,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "atk/sp_stomp_1.mp3",
+    "atk/sp_stomp_2.mp3"
+   ],
+   "vn": "Địa chấn: ầm đất + đá rơi"
+  },
+  {
+   "id": "atk.sp_marine",
+   "group": "atk",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Abyssal lunge: deep underwater rush erupting into a huge splash and a massive jaw snap. No music, no voice.",
+   "duration": 1.6,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "atk/sp_marine_1.mp3",
+    "atk/sp_marine_2.mp3"
+   ],
+   "vn": "Lao từ nước + té nước + đớp"
+  },
+  {
+   "id": "def.guard_up",
+   "group": "def",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Soft low whoomp of a protective barrier forming, airy and warm, subtle. No music, no voice.",
+   "duration": 0.8,
+   "prompt_influence": 0.5,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "def/guard_up_1.mp3",
+    "def/guard_up_2.mp3"
+   ],
+   "vn": "Màn chắn hình thành 'vụp'"
+  },
+  {
+   "id": "def.fortress_up",
+   "group": "def",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Thick stone-like barrier rising with a deep resonant thud and trickling gravel. No music, no voice.",
+   "duration": 1.0,
+   "prompt_influence": 0.5,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "def/fortress_up_1.mp3",
+    "def/fortress_up_2.mp3"
+   ],
+   "vn": "Tường đá trồi lên"
+  },
+  {
+   "id": "def.block",
+   "group": "def",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Heavy blow deflected off a thick barrier: dull thump with a short muted resonance. No music, no voice.",
+   "duration": 0.6,
+   "prompt_influence": 0.5,
+   "loop": false,
+   "variants": 3,
+   "post": "oneshot",
+   "files": [
+    "def/block_1.mp3",
+    "def/block_2.mp3",
+    "def/block_3.mp3"
+   ],
+   "vn": "Đòn dội ra khỏi màn chắn"
+  },
+  {
+   "id": "def.counter",
+   "group": "def",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Quick sharp counterstrike: a whip-like snap and a punchy thud. No music, no voice.",
+   "duration": 0.6,
+   "prompt_influence": 0.5,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "def/counter_1.mp3",
+    "def/counter_2.mp3"
+   ],
+   "vn": "Phản đòn chát"
+  },
+  {
+   "id": "def.heal",
+   "group": "def",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Gentle warm organic swell like a deep relieved breath and rustling leaves, soft. No music, no voice.",
+   "duration": 1.0,
+   "prompt_influence": 0.5,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "def/heal_1.mp3",
+    "def/heal_2.mp3"
+   ],
+   "vn": "Hơi thở ấm + lá xào xạc"
+  },
+  {
+   "id": "def.stun",
+   "group": "def",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Dazed thud followed by a soft woozy wobble and faint ringing. No music, no voice.",
+   "duration": 1.0,
+   "prompt_influence": 0.5,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "def/stun_1.mp3",
+    "def/stun_2.mp3"
+   ],
+   "vn": "Choáng: thịch + ù tai nhẹ"
+  },
+  {
+   "id": "dice.shake",
+   "group": "dice",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Three bone dice rattling inside a wooden cup. No music, no voice.",
+   "duration": 0.8,
+   "prompt_influence": 0.55,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "dice/shake_1.mp3",
+    "dice/shake_2.mp3"
+   ],
+   "vn": "Lắc xúc xắc xương trong cốc gỗ"
+  },
+  {
+   "id": "dice.roll",
+   "group": "dice",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Bone dice tumbling across a wooden table. No music, no voice.",
+   "duration": 1.0,
+   "prompt_influence": 0.55,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "dice/roll_1.mp3",
+    "dice/roll_2.mp3"
+   ],
+   "vn": "Xúc xắc lăn trên bàn gỗ"
+  },
+  {
+   "id": "dice.land",
+   "group": "dice",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Dice settling with final soft clacks. No music, no voice.",
+   "duration": 0.5,
+   "prompt_influence": 0.55,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "dice/land_1.mp3",
+    "dice/land_2.mp3"
+   ],
+   "vn": "Xúc xắc dừng"
+  },
+  {
+   "id": "dice.good",
+   "group": "dice",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Lucky result: a warm bright wooden chime cluster, short. No music, no voice.",
+   "duration": 0.8,
+   "prompt_influence": 0.5,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "dice/good_1.mp3",
+    "dice/good_2.mp3"
+   ],
+   "vn": "Chuông gỗ sáng"
+  },
+  {
+   "id": "dice.bad",
+   "group": "dice",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Unlucky result: a dull low wooden clunk with a descending tone. No music, no voice.",
+   "duration": 0.7,
+   "prompt_influence": 0.5,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "dice/bad_1.mp3",
+    "dice/bad_2.mp3"
+   ],
+   "vn": "Cộc gỗ đục đi xuống"
+  },
+  {
+   "id": "dice.jackpot",
+   "group": "dice",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Jackpot: a big tribal drum hit with rattling shakers, triumphant and short. No music, no voice.",
+   "duration": 1.2,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "dice/jackpot_1.mp3",
+    "dice/jackpot_2.mp3"
+   ],
+   "vn": "Trống lớn + lục lạc"
+  },
+  {
+   "id": "step.biped_heavy",
+   "group": "step",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Heavy two-legged dinosaur footstep on packed dirt, deep thud. Single footstep, close, dry, one-shot. No music, no voice.",
+   "duration": 0.5,
+   "prompt_influence": 0.55,
+   "loop": false,
+   "variants": 4,
+   "post": "oneshot",
+   "files": [
+    "step/biped_heavy_1.mp3",
+    "step/biped_heavy_2.mp3",
+    "step/biped_heavy_3.mp3",
+    "step/biped_heavy_4.mp3"
+   ],
+   "vn": "Bước 2 chân nặng"
+  },
+  {
+   "id": "step.biped_light",
+   "group": "step",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Quick light clawed footstep on dirt. Single footstep, close, dry, one-shot. No music, no voice.",
+   "duration": 0.5,
+   "prompt_influence": 0.55,
+   "loop": false,
+   "variants": 4,
+   "post": "oneshot",
+   "files": [
+    "step/biped_light_1.mp3",
+    "step/biped_light_2.mp3",
+    "step/biped_light_3.mp3",
+    "step/biped_light_4.mp3"
+   ],
+   "vn": "Bước 2 chân nhẹ có vuốt"
+  },
+  {
+   "id": "step.quad_heavy",
+   "group": "step",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Heavy elephant-like footfall on earth. Single footstep, close, dry, one-shot. No music, no voice.",
+   "duration": 0.5,
+   "prompt_influence": 0.55,
+   "loop": false,
+   "variants": 4,
+   "post": "oneshot",
+   "files": [
+    "step/quad_heavy_1.mp3",
+    "step/quad_heavy_2.mp3",
+    "step/quad_heavy_3.mp3",
+    "step/quad_heavy_4.mp3"
+   ],
+   "vn": "Bước 4 chân nặng"
+  },
+  {
+   "id": "step.quad_light",
+   "group": "step",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Soft padded paw step on dirt. Single footstep, close, dry, one-shot. No music, no voice.",
+   "duration": 0.5,
+   "prompt_influence": 0.55,
+   "loop": false,
+   "variants": 4,
+   "post": "oneshot",
+   "files": [
+    "step/quad_light_1.mp3",
+    "step/quad_light_2.mp3",
+    "step/quad_light_3.mp3",
+    "step/quad_light_4.mp3"
+   ],
+   "vn": "Bước đệm thịt"
+  },
+  {
+   "id": "step.colossal",
+   "group": "step",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Enormous sauropod footfall: earth boom with a short rumble. Single footstep, close, dry, one-shot. No music, no voice.",
+   "duration": 0.9,
+   "prompt_influence": 0.55,
+   "loop": false,
+   "variants": 3,
+   "post": "oneshot",
+   "files": [
+    "step/colossal_1.mp3",
+    "step/colossal_2.mp3",
+    "step/colossal_3.mp3"
+   ],
+   "vn": "Bước khổng lồ rung đất"
+  },
+  {
+   "id": "step.sprawl",
+   "group": "step",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Low reptile claw drag and step on wet mud. Single footstep, close, dry, one-shot. No music, no voice.",
+   "duration": 0.5,
+   "prompt_influence": 0.55,
+   "loop": false,
+   "variants": 4,
+   "post": "oneshot",
+   "files": [
+    "step/sprawl_1.mp3",
+    "step/sprawl_2.mp3",
+    "step/sprawl_3.mp3",
+    "step/sprawl_4.mp3"
+   ],
+   "vn": "Bò sát lê vuốt trên bùn"
+  },
+  {
+   "id": "step.slither",
+   "group": "step",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Heavy snake body sliding over gravel. Single footstep, close, dry, one-shot. No music, no voice.",
+   "duration": 0.8,
+   "prompt_influence": 0.55,
+   "loop": false,
+   "variants": 3,
+   "post": "oneshot",
+   "files": [
+    "step/slither_1.mp3",
+    "step/slither_2.mp3",
+    "step/slither_3.mp3"
+   ],
+   "vn": "Thân rắn trườn trên sỏi"
+  },
+  {
+   "id": "step.swim",
+   "group": "step",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Large body surging through water with a splash swirl. Single footstep, close, dry, one-shot. No music, no voice.",
+   "duration": 0.8,
+   "prompt_influence": 0.55,
+   "loop": false,
+   "variants": 3,
+   "post": "oneshot",
+   "files": [
+    "step/swim_1.mp3",
+    "step/swim_2.mp3",
+    "step/swim_3.mp3"
+   ],
+   "vn": "Thân lớn rẽ nước"
+  },
+  {
+   "id": "step.flap",
+   "group": "step",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Large leathery wing flap. Single footstep, close, dry, one-shot. No music, no voice.",
+   "duration": 0.6,
+   "prompt_influence": 0.55,
+   "loop": false,
+   "variants": 3,
+   "post": "oneshot",
+   "files": [
+    "step/flap_1.mp3",
+    "step/flap_2.mp3",
+    "step/flap_3.mp3"
+   ],
+   "vn": "Đập cánh da"
+  },
+  {
+   "id": "step.buzz",
+   "group": "step",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Giant insect wings buzzing in a short burst. Single footstep, close, dry, one-shot. No music, no voice.",
+   "duration": 0.6,
+   "prompt_influence": 0.55,
+   "loop": false,
+   "variants": 3,
+   "post": "oneshot",
+   "files": [
+    "step/buzz_1.mp3",
+    "step/buzz_2.mp3",
+    "step/buzz_3.mp3"
+   ],
+   "vn": "Cánh côn trùng rít"
+  },
+  {
+   "id": "step.skitter",
+   "group": "step",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Many chitinous legs skittering on rock. Single footstep, close, dry, one-shot. No music, no voice.",
+   "duration": 0.6,
+   "prompt_influence": 0.55,
+   "loop": false,
+   "variants": 4,
+   "post": "oneshot",
+   "files": [
+    "step/skitter_1.mp3",
+    "step/skitter_2.mp3",
+    "step/skitter_3.mp3",
+    "step/skitter_4.mp3"
+   ],
+   "vn": "Nhiều chân giáp lách cách"
+  },
+  {
+   "id": "step.squish",
+   "group": "step",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Small wet blob squish hop. Single footstep, close, dry, one-shot. No music, no voice.",
+   "duration": 0.5,
+   "prompt_influence": 0.55,
+   "loop": false,
+   "variants": 3,
+   "post": "oneshot",
+   "files": [
+    "step/squish_1.mp3",
+    "step/squish_2.mp3",
+    "step/squish_3.mp3"
+   ],
+   "vn": "Khối mềm nhảy 'bẹp'"
+  },
+  {
+   "id": "amb.precambrian",
+   "group": "amb",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v2",
+   "text": "Seamless ambience loop of a primordial shoreline: gentle waves lapping over microbial mats, soft fizzing bubbles, distant volcanic rumble, no animals, no birds, no insects, no music.",
+   "duration": 20.0,
+   "prompt_influence": 0.35,
+   "loop": true,
+   "variants": 2,
+   "post": "loop",
+   "files": [
+    "amb/precambrian_1.mp3",
+    "amb/precambrian_2.mp3"
+   ],
+   "vn": "Bờ biển nguyên thủy, bọt khí, núi lửa xa"
+  },
+  {
+   "id": "amb.cambrian",
+   "group": "amb",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v2",
+   "text": "Seamless underwater ambience loop of a shallow ancient sea: soft muffled currents, faint clicks and tiny bubbles, calm and mysterious, no whales, no music.",
+   "duration": 20.0,
+   "prompt_influence": 0.35,
+   "loop": true,
+   "variants": 2,
+   "post": "loop",
+   "files": [
+    "amb/cambrian_1.mp3",
+    "amb/cambrian_2.mp3"
+   ],
+   "vn": "Dưới biển nông: dòng chảy, lách tách"
+  },
+  {
+   "id": "amb.ordovician",
+   "group": "amb",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v2",
+   "text": "Seamless underwater ambience loop of an ancient reef: gentle swell, soft crackle of tiny creatures, distant deep hum, calm, no music.",
+   "duration": 20.0,
+   "prompt_influence": 0.35,
+   "loop": true,
+   "variants": 2,
+   "post": "loop",
+   "files": [
+    "amb/ordovician_1.mp3",
+    "amb/ordovician_2.mp3"
+   ],
+   "vn": "Rạn san hô cổ, ù trầm"
+  },
+  {
+   "id": "amb.silurian",
+   "group": "amb",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v2",
+   "text": "Seamless ambience loop of a windy coastal tidal flat: small waves on rocks, wind over bare stones, trickling water, no birds, no insects, no music.",
+   "duration": 20.0,
+   "prompt_influence": 0.35,
+   "loop": true,
+   "variants": 2,
+   "post": "loop",
+   "files": [
+    "amb/silurian_1.mp3",
+    "amb/silurian_2.mp3"
+   ],
+   "vn": "Bãi triều lộng gió"
+  },
+  {
+   "id": "amb.devonian",
+   "group": "amb",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v2",
+   "text": "Seamless ambience loop of an ancient river delta: flowing water, occasional fish splashes, wind through low ferns, no birds, no music.",
+   "duration": 20.0,
+   "prompt_influence": 0.35,
+   "loop": true,
+   "variants": 2,
+   "post": "loop",
+   "files": [
+    "amb/devonian_1.mp3",
+    "amb/devonian_2.mp3"
+   ],
+   "vn": "Châu thổ: nước chảy, cá quẫy"
+  },
+  {
+   "id": "amb.carboniferous",
+   "group": "amb",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v2",
+   "text": "Seamless ambience loop of a dense humid coal swamp: dripping water, giant insect wings buzzing past, creaking tall trees, faint distant croaks, no birds, no music.",
+   "duration": 20.0,
+   "prompt_influence": 0.35,
+   "loop": true,
+   "variants": 2,
+   "post": "loop",
+   "files": [
+    "amb/carboniferous_1.mp3",
+    "amb/carboniferous_2.mp3"
+   ],
+   "vn": "Đầm lầy than đá: côn trùng khổng lồ"
+  },
+  {
+   "id": "amb.permian",
+   "group": "amb",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v2",
+   "text": "Seamless ambience loop of a hot dry arid basin: warm wind over sand and rocks, distant low reptile grunts, sparse insect clicks, no birds, no music.",
+   "duration": 20.0,
+   "prompt_influence": 0.35,
+   "loop": true,
+   "variants": 2,
+   "post": "loop",
+   "files": [
+    "amb/permian_1.mp3",
+    "amb/permian_2.mp3"
+   ],
+   "vn": "Lòng chảo khô nóng"
+  },
+  {
+   "id": "amb.triassic",
+   "group": "amb",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v2",
+   "text": "Seamless ambience loop of a hot dry conifer forest: wind in pine needles, distant reptile calls, dry ground crunches, no birds, no music.",
+   "duration": 20.0,
+   "prompt_influence": 0.35,
+   "loop": true,
+   "variants": 2,
+   "post": "loop",
+   "files": [
+    "amb/triassic_1.mp3",
+    "amb/triassic_2.mp3"
+   ],
+   "vn": "Rừng tùng khô"
+  },
+  {
+   "id": "amb.jurassic",
+   "group": "amb",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v2",
+   "text": "Seamless ambience loop of a lush humid fern jungle: distant deep dinosaur rumbles, wind in giant ferns, insects humming, a gentle stream, no songbirds, no music.",
+   "duration": 20.0,
+   "prompt_influence": 0.35,
+   "loop": true,
+   "variants": 2,
+   "post": "loop",
+   "files": [
+    "amb/jurassic_1.mp3",
+    "amb/jurassic_2.mp3"
+   ],
+   "vn": "Rừng dương xỉ, khủng long rền xa"
+  },
+  {
+   "id": "amb.cretaceous",
+   "group": "amb",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v2",
+   "text": "Seamless ambience loop of a warm floodplain with flowering plants: distant dinosaur bellows, buzzing insects, wind through tall vegetation, a slow river, no songbirds, no music.",
+   "duration": 20.0,
+   "prompt_influence": 0.35,
+   "loop": true,
+   "variants": 2,
+   "post": "loop",
+   "files": [
+    "amb/cretaceous_1.mp3",
+    "amb/cretaceous_2.mp3"
+   ],
+   "vn": "Đồng bằng ngập, hoa đầu tiên"
+  },
+  {
+   "id": "amb.paleogene",
+   "group": "amb",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v2",
+   "text": "Seamless ambience loop of a warm tropical rainforest: dripping canopy, dense insects, distant large bird calls, humid air, no music.",
+   "duration": 20.0,
+   "prompt_influence": 0.35,
+   "loop": true,
+   "variants": 2,
+   "post": "loop",
+   "files": [
+    "amb/paleogene_1.mp3",
+    "amb/paleogene_2.mp3"
+   ],
+   "vn": "Rừng mưa nhiệt đới"
+  },
+  {
+   "id": "amb.neogene",
+   "group": "amb",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v2",
+   "text": "Seamless ambience loop of an open grassland savanna: wind through tall grass, distant mammal calls, insects chirping, no music.",
+   "duration": 20.0,
+   "prompt_influence": 0.35,
+   "loop": true,
+   "variants": 2,
+   "post": "loop",
+   "files": [
+    "amb/neogene_1.mp3",
+    "amb/neogene_2.mp3"
+   ],
+   "vn": "Thảo nguyên cỏ cao"
+  },
+  {
+   "id": "amb.quaternary",
+   "group": "amb",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v2",
+   "text": "Seamless ambience loop of an ice age steppe: cold howling wind, snow crunching, a distant mammoth trumpet echo, no music.",
+   "duration": 20.0,
+   "prompt_influence": 0.35,
+   "loop": true,
+   "variants": 2,
+   "post": "loop",
+   "files": [
+    "amb/quaternary_1.mp3",
+    "amb/quaternary_2.mp3"
+   ],
+   "vn": "Thảo nguyên băng hà, gió rít"
+  },
+  {
+   "id": "amb.cosmos",
+   "group": "amb",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v2",
+   "text": "Seamless deep space ambience loop: very low soft drone, subtle slowly evolving shimmering hum, calm, no beeps, no music.",
+   "duration": 20.0,
+   "prompt_influence": 0.35,
+   "loop": true,
+   "variants": 2,
+   "post": "loop",
+   "files": [
+    "amb/cosmos_1.mp3",
+    "amb/cosmos_2.mp3"
+   ],
+   "vn": "Vũ trụ: ù trầm rất nhỏ"
+  },
+  {
+   "id": "cre.1.call",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Microscopic world beside a deep-sea hydrothermal vent: soft wet bubbling, faint crackling minerals, gentle squelchy pops, warm and close, no music.",
+   "duration": 2.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/1_call_1.mp3",
+    "cre/1_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Vi khuẩn cổ xưa đầu tiên"
+  },
+  {
+   "id": "cre.2.call",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Boiling hydrothermal vent heard up close underwater: hissing mineral fizz, streams of tiny bubbles, faint metallic crackle, no music.",
+   "duration": 2.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/2_call_1.mp3",
+    "cre/2_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Vi khuẩn hóa dưỡng cổ"
+  },
+  {
+   "id": "cre.3.call",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Sunlit shallow water: tiny oxygen bubbles rising and popping, soft shimmering fizz, calm, no music.",
+   "duration": 2.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/3_call_1.mp3",
+    "cre/3_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Vi khuẩn lam kiến tạo khí quyển"
+  },
+  {
+   "id": "cre.4.call",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Tidal pool over stromatolite mounds: gentle water lapping, soft fizzing bubbles from microbial mats, no animals, no music.",
+   "duration": 2.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/4_call_1.mp3",
+    "cre/4_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Đá trầm tích sinh học Stromatolite"
+  },
+  {
+   "id": "cre.5.call",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A single large cell moving under a microscope: soft wet membrane wobble, slow squelch and gentle gloop, no music.",
+   "duration": 2.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/5_call_1.mp3",
+    "cre/5_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Tế bào nhân thực sơ khai"
+  },
+  {
+   "id": "cre.6.call",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A coiled ribbon of early seaweed swaying underwater: soft muffled current, gentle slippery rustle, no music.",
+   "duration": 2.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/6_call_1.mp3",
+    "cre/6_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Tảo xoắn đa bào Grypania"
+  },
+  {
+   "id": "cre.7.call",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A small armored trilobite scuttling over a rocky seabed underwater: rapid tiny chitin clicks, leg patter, muffled water, close.",
+   "duration": 1.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/7_call_1.mp3",
+    "cre/7_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Bọ ba thùy"
+  },
+  {
+   "id": "cre.7.atk",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A trilobite's quick chitinous snap and a hard shell bump, underwater, close, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/7_atk_1.mp3",
+    "cre/7_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Bọ ba thùy"
+  },
+  {
+   "id": "cre.7.hurt",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A small shell cracking under impact with a sharp chitin crunch, underwater, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/7_hurt_1.mp3",
+    "cre/7_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Bọ ba thùy"
+  },
+  {
+   "id": "cre.8.call",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Deep earth-shaking roar of a giant tyrannosaur: huge chest resonance, throaty rumble rising to a ragged bellow, close, natural, no music.",
+   "duration": 3.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/8_call_1.mp3",
+    "cre/8_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Khủng long bạo chúa T-Rex"
+  },
+  {
+   "id": "cre.8.atk",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Explosive short snarl of a giant tyrannosaur lunging to bite, deep guttural bark, close, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/8_atk_1.mp3",
+    "cre/8_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Khủng long bạo chúa T-Rex"
+  },
+  {
+   "id": "cre.8.hurt",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short pained low growl-grunt of a giant tyrannosaur struck hard, close, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/8_hurt_1.mp3",
+    "cre/8_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Khủng long bạo chúa T-Rex"
+  },
+  {
+   "id": "cre.9.call",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a long cone-shelled squid-like creature jetting forward, pulsing water thrusts, shell creaks and bubbles, close.",
+   "duration": 2.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/9_call_1.mp3",
+    "cre/9_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Ốc sừng thẳng Orthoceras"
+  },
+  {
+   "id": "cre.9.atk",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: tentacles lashing and a sharp beak snap with a fast water jet, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/9_atk_1.mp3",
+    "cre/9_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Ốc sừng thẳng Orthoceras"
+  },
+  {
+   "id": "cre.9.hurt",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a hard cone shell cracking with a muffled crunch and a burst of ink bubbles, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/9_hurt_1.mp3",
+    "cre/9_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Ốc sừng thẳng Orthoceras"
+  },
+  {
+   "id": "cre.10.call",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A sea scorpion scuttling over wet rocks in shallow water: chitin legs clicking, paddles splashing, close.",
+   "duration": 1.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/10_call_1.mp3",
+    "cre/10_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Bọ cạp biển Eurypterus"
+  },
+  {
+   "id": "cre.10.atk",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A sea scorpion's spiny claws snapping shut with a sharp chitin clack and a splash, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/10_atk_1.mp3",
+    "cre/10_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Bọ cạp biển Eurypterus"
+  },
+  {
+   "id": "cre.10.hurt",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Chitin exoskeleton cracking with a wet crunch and a small splash, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/10_hurt_1.mp3",
+    "cre/10_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Bọ cạp biển Eurypterus"
+  },
+  {
+   "id": "cre.11.call",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A giant dragonfly with seventy-centimetre wings hovering close: loud low buzzing wingbeats, rattling, swooping passes.",
+   "duration": 2.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/11_call_1.mp3",
+    "cre/11_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Chuồn chuồn khổng lồ Meganeura"
+  },
+  {
+   "id": "cre.11.atk",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A giant dragonfly diving fast: sharp buzzing swoop ending in a hard chitin snap, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/11_atk_1.mp3",
+    "cre/11_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Chuồn chuồn khổng lồ Meganeura"
+  },
+  {
+   "id": "cre.11.hurt",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Giant insect wings fluttering erratically after a hit, crackle of a stiff wing, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/11_hurt_1.mp3",
+    "cre/11_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Chuồn chuồn khổng lồ Meganeura"
+  },
+  {
+   "id": "cre.99.call",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A giant marine reptile surfacing: huge water surge and splash, deep guttural growl with gurgling, close.",
+   "duration": 3.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/99_call_1.mp3",
+    "cre/99_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Thằn lằn biển khổng lồ Mosasaurus"
+  },
+  {
+   "id": "cre.99.atk",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A giant marine reptile lunging out of the water: violent splash and a massive jaw snap, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/99_atk_1.mp3",
+    "cre/99_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Thằn lằn biển khổng lồ Mosasaurus"
+  },
+  {
+   "id": "cre.99.hurt",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A giant marine reptile thrashing in pain: short deep gurgling growl and a heavy splash, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/99_hurt_1.mp3",
+    "cre/99_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Thằn lằn biển khổng lồ Mosasaurus"
+  },
+  {
+   "id": "cre.100.call",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A huge sail-backed river predator roaring: crocodile-like rumbling bellow mixed with hissing, wet throat, close.",
+   "duration": 3.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/100_call_1.mp3",
+    "cre/100_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Khủng long gai buồm Spinosaurus"
+  },
+  {
+   "id": "cre.100.atk",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Fast snapping crocodile-like jaws and a short hissing snarl with a water splash, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/100_atk_1.mp3",
+    "cre/100_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Khủng long gai buồm Spinosaurus"
+  },
+  {
+   "id": "cre.100.hurt",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short pained hissing bellow of a huge river predator, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/100_hurt_1.mp3",
+    "cre/100_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Khủng long gai buồm Spinosaurus"
+  },
+  {
+   "id": "cre.101.call",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a colossal shark passing close, powerful tail swish, deep water rush and a massive jaw snap.",
+   "duration": 3.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/101_call_1.mp3",
+    "cre/101_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Siêu cá mập Megalodon"
+  },
+  {
+   "id": "cre.101.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a colossal prehistoric shark darting forward with a fast swish and a hard jaw snap, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/101_atk_1.mp3",
+    "cre/101_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Siêu cá mập Megalodon"
+  },
+  {
+   "id": "cre.101.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a colossal prehistoric shark jolting from a hit, dull thud and swirling bubbles, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/101_hurt_1.mp3",
+    "cre/101_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Siêu cá mập Megalodon"
+  },
+  {
+   "id": "cre.102.call",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A colossal long-necked sauropod giving an enormously deep, resonant, infrasonic bellow rolling through the air, slow and booming, close.",
+   "duration": 3.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/102_call_1.mp3",
+    "cre/102_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Khủng long cổ dài Brachiosaurus"
+  },
+  {
+   "id": "cre.102.atk",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Deep heavy grunting exhale of a colossal sauropod slamming down, slow and booming, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/102_atk_1.mp3",
+    "cre/102_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Khủng long cổ dài Brachiosaurus"
+  },
+  {
+   "id": "cre.102.hurt",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short deep pained moan of a colossal sauropod, booming, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/102_hurt_1.mp3",
+    "cre/102_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Khủng long cổ dài Brachiosaurus"
+  },
+  {
+   "id": "cre.103.call",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A saber-toothed cat giving a deep rumbling growl that rises into a roar, close.",
+   "duration": 2.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/103_call_1.mp3",
+    "cre/103_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Hổ răng kiếm Smilodon"
+  },
+  {
+   "id": "cre.103.atk",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short ferocious snarl of a big cat pouncing, close, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/103_atk_1.mp3",
+    "cre/103_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Hổ răng kiếm Smilodon"
+  },
+  {
+   "id": "cre.103.hurt",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short pained yowl-growl of a big cat, close, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/103_hurt_1.mp3",
+    "cre/103_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Hổ răng kiếm Smilodon"
+  },
+  {
+   "id": "cre.201.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A flat soft-bodied creature resting on a microbial mat underwater: very soft suction pulses, gentle muffled water, no music.",
+   "duration": 2.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/201_call_1.mp3",
+    "cre/201_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Sinh vật hình đĩa Dickinsonia"
+  },
+  {
+   "id": "cre.202.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A tall frond-like organism swaying in a deep calm sea: muffled slow current, soft rustling sway, no music.",
+   "duration": 2.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/202_call_1.mp3",
+    "cre/202_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Lá biển cổ đại Charnia"
+  },
+  {
+   "id": "cre.203.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a large swimming predator beating its side lobes in rhythmic waves, swirling water, spiny grasping arms clicking, close.",
+   "duration": 2.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/203_call_1.mp3",
+    "cre/203_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Tôm kỳ dị Anomalocaris"
+  },
+  {
+   "id": "cre.203.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a large swimming predator with spiny arms lunging with paddles beating and spiny claws snapping shut, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/203_atk_1.mp3",
+    "cre/203_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Tôm kỳ dị Anomalocaris"
+  },
+  {
+   "id": "cre.203.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a large swimming predator with spiny arms recoiling with a muffled chitin crunch and swirling water, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/203_hurt_1.mp3",
+    "cre/203_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Tôm kỳ dị Anomalocaris"
+  },
+  {
+   "id": "cre.204.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a tiny five-eyed creature darting with soft flutters and a quick snap of its trunk claw, close.",
+   "duration": 1.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/204_call_1.mp3",
+    "cre/204_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Quái vật năm mắt Opabinia"
+  },
+  {
+   "id": "cre.204.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a tiny five-eyed swimmer lunging with paddles beating and spiny claws snapping shut, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/204_atk_1.mp3",
+    "cre/204_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Quái vật năm mắt Opabinia"
+  },
+  {
+   "id": "cre.204.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a tiny five-eyed swimmer recoiling with a muffled chitin crunch and swirling water, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/204_hurt_1.mp3",
+    "cre/204_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Quái vật năm mắt Opabinia"
+  },
+  {
+   "id": "cre.205.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a tiny spiny worm walking on stilt legs, delicate clicks and soft patter on rock, close.",
+   "duration": 1.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/205_call_1.mp3",
+    "cre/205_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Giun gai ảo giác Hallucigenia"
+  },
+  {
+   "id": "cre.205.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A tiny spiny worm: sharp chitin claw snap and a quick skittering lunge, close, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/205_atk_1.mp3",
+    "cre/205_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Giun gai ảo giác Hallucigenia"
+  },
+  {
+   "id": "cre.205.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A tiny spiny worm: chitin shell cracking with a crunchy click, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/205_hurt_1.mp3",
+    "cre/205_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Giun gai ảo giác Hallucigenia"
+  },
+  {
+   "id": "cre.206.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a tiny ribbon-like swimmer wriggling fast, soft swishes and small bubbles.",
+   "duration": 1.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/206_call_1.mp3",
+    "cre/206_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Cá cổ xưa nhất Pikaia"
+  },
+  {
+   "id": "cre.206.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a tiny ribbon-like swimmer darting forward with a fast swish and a hard jaw snap, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/206_atk_1.mp3",
+    "cre/206_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Cá cổ xưa nhất Pikaia"
+  },
+  {
+   "id": "cre.206.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a tiny ribbon-like swimmer jolting from a hit, dull thud and swirling bubbles, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/206_hurt_1.mp3",
+    "cre/206_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Cá cổ xưa nhất Pikaia"
+  },
+  {
+   "id": "cre.207.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a tiny armored slug crawling, faint scraping of scale plates on rock, soft clicks.",
+   "duration": 2.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/207_call_1.mp3",
+    "cre/207_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Ốc vảy giáp Wiwaxia"
+  },
+  {
+   "id": "cre.208.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a giant six-metre cone-shelled cephalopod jetting powerfully, deep water whoosh, creaking massive shell.",
+   "duration": 2.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/208_call_1.mp3",
+    "cre/208_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Mực vỏ khổng lồ Cameroceras"
+  },
+  {
+   "id": "cre.208.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a giant cone-shelled cephalopod jetting forward and snapping its beak, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/208_atk_1.mp3",
+    "cre/208_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Mực vỏ khổng lồ Cameroceras"
+  },
+  {
+   "id": "cre.208.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a giant cone-shelled cephalopod shell cracking with a muffled crunch and a burst of bubbles, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/208_hurt_1.mp3",
+    "cre/208_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Mực vỏ khổng lồ Cameroceras"
+  },
+  {
+   "id": "cre.209.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a small armored jawless fish nosing through mud, soft muffled sucking and fin flutters.",
+   "duration": 1.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/209_call_1.mp3",
+    "cre/209_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Cá giáp không hàm Astraspis"
+  },
+  {
+   "id": "cre.209.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a small armored jawless fish darting forward with a fast swish and a hard jaw snap, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/209_atk_1.mp3",
+    "cre/209_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Cá giáp không hàm Astraspis"
+  },
+  {
+   "id": "cre.209.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a small armored jawless fish jolting from a hit, dull thud and swirling bubbles, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/209_hurt_1.mp3",
+    "cre/209_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Cá giáp không hàm Astraspis"
+  },
+  {
+   "id": "cre.210.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a sea scorpion skittering on the seabed, spiny legs clicking and claws snapping.",
+   "duration": 2.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/210_call_1.mp3",
+    "cre/210_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Bọ cạp biển săn mồi Megalograptus"
+  },
+  {
+   "id": "cre.210.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A spiny sea scorpion: sharp chitin claw snap and a quick skittering lunge, close, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/210_atk_1.mp3",
+    "cre/210_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Bọ cạp biển săn mồi Megalograptus"
+  },
+  {
+   "id": "cre.210.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A spiny sea scorpion: chitin shell cracking with a crunchy click, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/210_hurt_1.mp3",
+    "cre/210_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Bọ cạp biển săn mồi Megalograptus"
+  },
+  {
+   "id": "cre.211.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a meadow of sea lilies swaying, feathery arms rustling softly in the current.",
+   "duration": 2.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/211_call_1.mp3",
+    "cre/211_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Huệ biển cổ đại Crinoid"
+  },
+  {
+   "id": "cre.212.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a tiny eel-like creature wriggling, fast soft swishes and tiny tooth clicks.",
+   "duration": 1.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/212_call_1.mp3",
+    "cre/212_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Cá lươn răng nón Conodont"
+  },
+  {
+   "id": "cre.212.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a tiny eel-like conodont darting forward with a fast swish and a hard jaw snap, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/212_atk_1.mp3",
+    "cre/212_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Cá lươn răng nón Conodont"
+  },
+  {
+   "id": "cre.212.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a tiny eel-like conodont jolting from a hit, dull thud and swirling bubbles, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/212_hurt_1.mp3",
+    "cre/212_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Cá lươn răng nón Conodont"
+  },
+  {
+   "id": "cre.213.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Tiny early plants trembling in the wind on a wet riverbank: faint rustle, soft breeze, dripping water, no animals.",
+   "duration": 2.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/213_call_1.mp3",
+    "cre/213_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Thực vật có mạch đầu tiên Cooksonia"
+  },
+  {
+   "id": "cre.214.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a large sea scorpion swimming with powerful paddle strokes, claws clacking.",
+   "duration": 2.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/214_call_1.mp3",
+    "cre/214_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Đại bọ cạp biển Pterygotus"
+  },
+  {
+   "id": "cre.214.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a large sea scorpion lunging with paddles beating and spiny claws snapping shut, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/214_atk_1.mp3",
+    "cre/214_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Đại bọ cạp biển Pterygotus"
+  },
+  {
+   "id": "cre.214.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a large sea scorpion recoiling with a muffled chitin crunch and swirling water, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/214_hurt_1.mp3",
+    "cre/214_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Đại bọ cạp biển Pterygotus"
+  },
+  {
+   "id": "cre.215.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a small jawless fish darting in a school, quick swishes and bubbles.",
+   "duration": 1.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/215_call_1.mp3",
+    "cre/215_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Cá khiên đầu dẹt Birkenia"
+  },
+  {
+   "id": "cre.215.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a small jawless fish darting forward with a fast swish and a hard jaw snap, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/215_atk_1.mp3",
+    "cre/215_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Cá khiên đầu dẹt Birkenia"
+  },
+  {
+   "id": "cre.215.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a small jawless fish jolting from a hit, dull thud and swirling bubbles, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/215_hurt_1.mp3",
+    "cre/215_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Cá khiên đầu dẹt Birkenia"
+  },
+  {
+   "id": "cre.216.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A tiny millipede crawling on damp moss: dozens of minuscule legs ticking softly, close-up.",
+   "duration": 1.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/216_call_1.mp3",
+    "cre/216_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Cuốn chiếu tiên phong Pneumodesmus"
+  },
+  {
+   "id": "cre.216.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A tiny millipede: sharp chitin claw snap and a quick skittering lunge, close, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/216_atk_1.mp3",
+    "cre/216_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Cuốn chiếu tiên phong Pneumodesmus"
+  },
+  {
+   "id": "cre.216.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A tiny millipede: chitin shell cracking with a crunchy click, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/216_hurt_1.mp3",
+    "cre/216_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Cuốn chiếu tiên phong Pneumodesmus"
+  },
+  {
+   "id": "cre.217.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a small spiny fish flicking its fins, quick darting swishes.",
+   "duration": 1.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/217_call_1.mp3",
+    "cre/217_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Cá gai có hàm sơ khai Climatius"
+  },
+  {
+   "id": "cre.217.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a small spiny fish darting forward with a fast swish and a hard jaw snap, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/217_atk_1.mp3",
+    "cre/217_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Cá gai có hàm sơ khai Climatius"
+  },
+  {
+   "id": "cre.217.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a small spiny fish jolting from a hit, dull thud and swirling bubbles, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/217_hurt_1.mp3",
+    "cre/217_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Cá gai có hàm sơ khai Climatius"
+  },
+  {
+   "id": "cre.218.call",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a huge armored fish with a bone-plated head surging forward, heavy water displacement, deep grinding of bony jaw plates.",
+   "duration": 3.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/218_call_1.mp3",
+    "cre/218_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Cá bọc thép khổng lồ Dunkleosteus"
+  },
+  {
+   "id": "cre.218.atk",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: massive bony jaw plates slamming shut with a deep guillotine crunch and a water burst, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/218_atk_1.mp3",
+    "cre/218_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Cá bọc thép khổng lồ Dunkleosteus"
+  },
+  {
+   "id": "cre.218.hurt",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a heavy bone armor plate cracking with a dull thud and swirling water, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/218_hurt_1.mp3",
+    "cre/218_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Cá bọc thép khổng lồ Dunkleosteus"
+  },
+  {
+   "id": "cre.219.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A fish-like creature heaving itself through shallow mud: wet slaps of fins, squelching mud, soft breathy gulps.",
+   "duration": 2.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/219_call_1.mp3",
+    "cre/219_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Sinh vật chuyển tiếp lên cạn Tiktaalik"
+  },
+  {
+   "id": "cre.219.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Wet splash and gulping snap of a fish-like tetrapod lunging, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/219_atk_1.mp3",
+    "cre/219_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Sinh vật chuyển tiếp lên cạn Tiktaalik"
+  },
+  {
+   "id": "cre.219.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short wet croak and splash of a fish-like tetrapod recoiling, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/219_hurt_1.mp3",
+    "cre/219_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Sinh vật chuyển tiếp lên cạn Tiktaalik"
+  },
+  {
+   "id": "cre.220.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "An early four-legged amphibian crawling out of water: wet heavy limb slaps, mud squelch, a low croaky grunt.",
+   "duration": 2.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/220_call_1.mp3",
+    "cre/220_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Lưỡng cư 8 ngón Ichthyostega"
+  },
+  {
+   "id": "cre.220.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Wet splash and gulping snap of an early four-legged amphibian lunging, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/220_atk_1.mp3",
+    "cre/220_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Lưỡng cư 8 ngón Ichthyostega"
+  },
+  {
+   "id": "cre.220.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short wet croak and splash of an early four-legged amphibian recoiling, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/220_hurt_1.mp3",
+    "cre/220_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Lưỡng cư 8 ngón Ichthyostega"
+  },
+  {
+   "id": "cre.221.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a small shark with an anvil-shaped fin swimming fast, sharp swishes and a jaw snap.",
+   "duration": 2.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/221_call_1.mp3",
+    "cre/221_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Cá mập đe lưng Stethacanthus"
+  },
+  {
+   "id": "cre.221.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a small anvil-finned shark darting forward with a fast swish and a hard jaw snap, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/221_atk_1.mp3",
+    "cre/221_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Cá mập đe lưng Stethacanthus"
+  },
+  {
+   "id": "cre.221.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a small anvil-finned shark jolting from a hit, dull thud and swirling bubbles, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/221_hurt_1.mp3",
+    "cre/221_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Cá mập đe lưng Stethacanthus"
+  },
+  {
+   "id": "cre.222.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a large slow lobe-finned fish gliding, deep muffled fin strokes, calm water.",
+   "duration": 2.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/222_call_1.mp3",
+    "cre/222_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Cá vây thùy cổ đại Coelacanth"
+  },
+  {
+   "id": "cre.222.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a large lobe-finned fish darting forward with a fast swish and a hard jaw snap, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/222_atk_1.mp3",
+    "cre/222_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Cá vây thùy cổ đại Coelacanth"
+  },
+  {
+   "id": "cre.222.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a large lobe-finned fish jolting from a hit, dull thud and swirling bubbles, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/222_hurt_1.mp3",
+    "cre/222_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Cá vây thùy cổ đại Coelacanth"
+  },
+  {
+   "id": "cre.223.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a giant sea scorpion charging, heavy chitin clatter and huge claws snapping.",
+   "duration": 2.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/223_call_1.mp3",
+    "cre/223_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Bọ cạp biển lớn nhất Jaekelopterus"
+  },
+  {
+   "id": "cre.223.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a giant sea scorpion lunging with paddles beating and spiny claws snapping shut, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/223_atk_1.mp3",
+    "cre/223_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Bọ cạp biển lớn nhất Jaekelopterus"
+  },
+  {
+   "id": "cre.223.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a giant sea scorpion recoiling with a muffled chitin crunch and swirling water, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/223_hurt_1.mp3",
+    "cre/223_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Bọ cạp biển lớn nhất Jaekelopterus"
+  },
+  {
+   "id": "cre.224.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A giant two-and-a-half-metre millipede crawling over leaf litter: hundreds of legs rippling in waves, heavy chitin plates creaking.",
+   "duration": 2.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/224_call_1.mp3",
+    "cre/224_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Rết giáp khổng lồ Arthropleura"
+  },
+  {
+   "id": "cre.224.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A giant millipede: sharp chitin claw snap and a quick skittering lunge, close, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/224_atk_1.mp3",
+    "cre/224_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Rết giáp khổng lồ Arthropleura"
+  },
+  {
+   "id": "cre.224.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A giant millipede: chitin shell cracking with a crunchy click, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/224_hurt_1.mp3",
+    "cre/224_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Rết giáp khổng lồ Arthropleura"
+  },
+  {
+   "id": "cre.225.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A tiny early reptile scurrying over a fallen log: quick light scratches and a faint squeaky hiss.",
+   "duration": 1.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/225_call_1.mp3",
+    "cre/225_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Bò sát cổ xưa nhất Hylonomus"
+  },
+  {
+   "id": "cre.225.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Sharp snapping bite and a raspy hiss of a tiny early reptile, close, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/225_atk_1.mp3",
+    "cre/225_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Bò sát cổ xưa nhất Hylonomus"
+  },
+  {
+   "id": "cre.225.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short pained raspy hiss of a tiny early reptile, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/225_hurt_1.mp3",
+    "cre/225_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Bò sát cổ xưa nhất Hylonomus"
+  },
+  {
+   "id": "cre.226.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A large scorpion clicking its pincers and rattling its armored tail: dry chitin scrapes, a threatening hiss.",
+   "duration": 2.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/226_call_1.mp3",
+    "cre/226_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Bọ cạp cạn khổng lồ Pulmonoscorpius"
+  },
+  {
+   "id": "cre.226.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A large scorpion: sharp chitin claw snap and a quick skittering lunge, close, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/226_atk_1.mp3",
+    "cre/226_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Bọ cạp cạn khổng lồ Pulmonoscorpius"
+  },
+  {
+   "id": "cre.226.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A large scorpion: chitin shell cracking with a crunchy click, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/226_hurt_1.mp3",
+    "cre/226_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Bọ cạp cạn khổng lồ Pulmonoscorpius"
+  },
+  {
+   "id": "cre.227.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A large swamp amphibian lunging in murky water: heavy splash, wet gulping croak.",
+   "duration": 2.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/227_call_1.mp3",
+    "cre/227_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Lưỡng cư đầu búa Crassigyrinus"
+  },
+  {
+   "id": "cre.227.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Wet splash and gulping snap of a large swamp amphibian lunging, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/227_atk_1.mp3",
+    "cre/227_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Lưỡng cư đầu búa Crassigyrinus"
+  },
+  {
+   "id": "cre.227.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short wet croak and splash of a large swamp amphibian recoiling, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/227_hurt_1.mp3",
+    "cre/227_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Lưỡng cư đầu búa Crassigyrinus"
+  },
+  {
+   "id": "cre.228.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A towering scale tree in a humid swamp: deep creaking trunk swaying in the wind, rustling leaves, dripping water, no birds.",
+   "duration": 2.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/228_call_1.mp3",
+    "cre/228_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Cây vảy khổng lồ Lepidodendron"
+  },
+  {
+   "id": "cre.229.call",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A large sail-backed reptile-like predator giving a low throaty hissing growl, deep rasp, close.",
+   "duration": 2.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/229_call_1.mp3",
+    "cre/229_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Kỳ đà buồm lưng Dimetrodon"
+  },
+  {
+   "id": "cre.229.atk",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Sharp snapping bite and a short raspy hiss of a sail-backed predator, close, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/229_atk_1.mp3",
+    "cre/229_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Kỳ đà buồm lưng Dimetrodon"
+  },
+  {
+   "id": "cre.229.hurt",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short pained raspy grunt-hiss of a large reptile-like animal, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/229_hurt_1.mp3",
+    "cre/229_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Kỳ đà buồm lưng Dimetrodon"
+  },
+  {
+   "id": "cre.230.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A saber-toothed proto-mammal predator growling: a low rough snarl with wet breath, close.",
+   "duration": 2.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/230_call_1.mp3",
+    "cre/230_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Sát thủ răng kiếm cổ Gorgonopsid"
+  },
+  {
+   "id": "cre.230.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short angry snarl and snort of a saber-toothed proto-mammal predator attacking, close, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/230_atk_1.mp3",
+    "cre/230_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Sát thủ răng kiếm cổ Gorgonopsid"
+  },
+  {
+   "id": "cre.230.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short pained cry of a saber-toothed proto-mammal predator, close, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/230_hurt_1.mp3",
+    "cre/230_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Sát thủ răng kiếm cổ Gorgonopsid"
+  },
+  {
+   "id": "cre.231.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a shark-like fish with a spiral saw of teeth snapping through the water, quick slicing swishes.",
+   "duration": 3.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/231_call_1.mp3",
+    "cre/231_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Cá mập hàm cưa xoắn Helicoprion"
+  },
+  {
+   "id": "cre.231.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a spiral-toothed shark-like fish darting forward with a fast swish and a hard jaw snap, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/231_atk_1.mp3",
+    "cre/231_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Cá mập hàm cưa xoắn Helicoprion"
+  },
+  {
+   "id": "cre.231.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a spiral-toothed shark-like fish jolting from a hit, dull thud and swirling bubbles, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/231_hurt_1.mp3",
+    "cre/231_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Cá mập hàm cưa xoắn Helicoprion"
+  },
+  {
+   "id": "cre.232.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A sail-backed plant-eater grunting softly while chewing tough plants, low raspy breaths.",
+   "duration": 2.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/232_call_1.mp3",
+    "cre/232_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Cung thú buồm ăn cỏ Edaphosaurus"
+  },
+  {
+   "id": "cre.232.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Sharp snapping bite and a raspy hiss of a sail-backed plant-eater, close, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/232_atk_1.mp3",
+    "cre/232_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Cung thú buồm ăn cỏ Edaphosaurus"
+  },
+  {
+   "id": "cre.232.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short pained raspy hiss of a sail-backed plant-eater, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/232_hurt_1.mp3",
+    "cre/232_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Cung thú buồm ăn cỏ Edaphosaurus"
+  },
+  {
+   "id": "cre.233.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A boomerang-headed amphibian gliding in a pond: soft splashes and a low bubbly croak.",
+   "duration": 2.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/233_call_1.mp3",
+    "cre/233_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Lưỡng cư đầu boomerang Diplocaulus"
+  },
+  {
+   "id": "cre.233.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Wet splash and gulping snap of a boomerang-headed amphibian lunging, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/233_atk_1.mp3",
+    "cre/233_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Lưỡng cư đầu boomerang Diplocaulus"
+  },
+  {
+   "id": "cre.233.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short wet croak and splash of a boomerang-headed amphibian recoiling, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/233_hurt_1.mp3",
+    "cre/233_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Lưỡng cư đầu boomerang Diplocaulus"
+  },
+  {
+   "id": "cre.234.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A bulky armored plant-eater giving a deep loud honking bellow with heavy breath.",
+   "duration": 2.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/234_call_1.mp3",
+    "cre/234_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Bò sát giáp nặng Scutosaurus"
+  },
+  {
+   "id": "cre.234.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Sharp snapping bite and a raspy hiss of a bulky armored plant-eater, close, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/234_atk_1.mp3",
+    "cre/234_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Bò sát giáp nặng Scutosaurus"
+  },
+  {
+   "id": "cre.234.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short pained raspy hiss of a bulky armored plant-eater, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/234_hurt_1.mp3",
+    "cre/234_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Bò sát giáp nặng Scutosaurus"
+  },
+  {
+   "id": "cre.235.call",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A small slender predatory dinosaur: quick high-pitched chirping hiss and snapping jaws, close.",
+   "duration": 2.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/235_call_1.mp3",
+    "cre/235_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Khủng long săn mồi sớm Coelophysis"
+  },
+  {
+   "id": "cre.235.atk",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Fast vicious hiss-shriek of a slender predatory dinosaur darting to bite, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/235_atk_1.mp3",
+    "cre/235_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Khủng long săn mồi sớm Coelophysis"
+  },
+  {
+   "id": "cre.235.hurt",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short pained squealing hiss of a slender dinosaur, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/235_hurt_1.mp3",
+    "cre/235_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Khủng long săn mồi sớm Coelophysis"
+  },
+  {
+   "id": "cre.236.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A large long-necked early dinosaur giving a deep hollow honking call, close.",
+   "duration": 3.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/236_call_1.mp3",
+    "cre/236_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Khủng long ăn cỏ hai chân Plateosaurus"
+  },
+  {
+   "id": "cre.236.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Heavy snort and grunt of a long-necked early dinosaur charging, close, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/236_atk_1.mp3",
+    "cre/236_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Khủng long ăn cỏ hai chân Plateosaurus"
+  },
+  {
+   "id": "cre.236.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short pained low bellow of a long-necked early dinosaur, close, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/236_hurt_1.mp3",
+    "cre/236_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Khủng long ăn cỏ hai chân Plateosaurus"
+  },
+  {
+   "id": "cre.237.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A large crocodile-like predator giving a deep guttural rumbling growl with crocodilian vibrato, close.",
+   "duration": 2.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/237_call_1.mp3",
+    "cre/237_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Quái vật cá sấu chạy bộ Postosuchus"
+  },
+  {
+   "id": "cre.237.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Violent jaw snap and splash of a large crocodile-like predator lunging, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/237_atk_1.mp3",
+    "cre/237_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Quái vật cá sấu chạy bộ Postosuchus"
+  },
+  {
+   "id": "cre.237.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short pained deep hiss-growl of a large crocodile-like predator thrashing, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/237_hurt_1.mp3",
+    "cre/237_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Quái vật cá sấu chạy bộ Postosuchus"
+  },
+  {
+   "id": "cre.238.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a giant ichthyosaur gliding past, deep resonant whale-like groan and huge water displacement.",
+   "duration": 3.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/238_call_1.mp3",
+    "cre/238_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Ngư long khổng lồ Shonisaurus"
+  },
+  {
+   "id": "cre.238.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a giant ichthyosaur lunging with a deep water rush and a massive jaw snap, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/238_atk_1.mp3",
+    "cre/238_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Ngư long khổng lồ Shonisaurus"
+  },
+  {
+   "id": "cre.238.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a giant ichthyosaur thrashing in pain, deep gurgling growl and bubbles, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/238_hurt_1.mp3",
+    "cre/238_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Ngư long khổng lồ Shonisaurus"
+  },
+  {
+   "id": "cre.239.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A stocky pig-sized burrowing herbivore grunting and snuffling while digging, close.",
+   "duration": 2.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/239_call_1.mp3",
+    "cre/239_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Cung thú sống sót kỳ diệu Lystrosaurus"
+  },
+  {
+   "id": "cre.239.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short angry snarl and snort of a stocky burrowing herbivore attacking, close, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/239_atk_1.mp3",
+    "cre/239_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Cung thú sống sót kỳ diệu Lystrosaurus"
+  },
+  {
+   "id": "cre.239.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short pained cry of a stocky burrowing herbivore, close, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/239_hurt_1.mp3",
+    "cre/239_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Cung thú sống sót kỳ diệu Lystrosaurus"
+  },
+  {
+   "id": "cre.240.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A small pterosaur flapping leathery wings and giving sharp squawking screeches.",
+   "duration": 2.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/240_call_1.mp3",
+    "cre/240_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Dực long đuôi dài Eudimorphodon"
+  },
+  {
+   "id": "cre.240.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Wing whoosh and a sharp beak stab with a harsh croak of a small pterosaur, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/240_atk_1.mp3",
+    "cre/240_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Dực long đuôi dài Eudimorphodon"
+  },
+  {
+   "id": "cre.240.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short pained hoarse squawk of a small pterosaur, wings flapping, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/240_hurt_1.mp3",
+    "cre/240_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Dực long đuôi dài Eudimorphodon"
+  },
+  {
+   "id": "cre.241.call",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A large predatory dinosaur roaring: a harsh rasping bellow with a throaty rumble, close.",
+   "duration": 3.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/241_call_1.mp3",
+    "cre/241_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Sư tử kỷ Jura Allosaurus"
+  },
+  {
+   "id": "cre.241.atk",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short ferocious snarl-bark of a large predatory dinosaur lunging, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/241_atk_1.mp3",
+    "cre/241_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Sư tử kỷ Jura Allosaurus"
+  },
+  {
+   "id": "cre.241.hurt",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short pained roar-grunt of a large predatory dinosaur hit hard, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/241_hurt_1.mp3",
+    "cre/241_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Sư tử kỷ Jura Allosaurus"
+  },
+  {
+   "id": "cre.242.call",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A large plated dinosaur giving a low hollow lowing bellow with snorts, close.",
+   "duration": 3.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/242_call_1.mp3",
+    "cre/242_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Khủng long kiếm bản lưng Stegosaurus"
+  },
+  {
+   "id": "cre.242.atk",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A plated dinosaur grunting hard as it swings its spiked tail, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/242_atk_1.mp3",
+    "cre/242_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Khủng long kiếm bản lưng Stegosaurus"
+  },
+  {
+   "id": "cre.242.hurt",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short pained lowing grunt of a large plated dinosaur, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/242_hurt_1.mp3",
+    "cre/242_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Khủng long kiếm bản lưng Stegosaurus"
+  },
+  {
+   "id": "cre.243.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A small feathered dinosaur-bird chirping and fluttering clumsily, rapid wingbeats.",
+   "duration": 2.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/243_call_1.mp3",
+    "cre/243_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Chim thủy tổ Archaeopteryx"
+  },
+  {
+   "id": "cre.243.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Harsh shriek and a hard beak clack of a small feathered dinosaur-bird striking, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/243_atk_1.mp3",
+    "cre/243_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Chim thủy tổ Archaeopteryx"
+  },
+  {
+   "id": "cre.243.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short pained squawk of a small feathered dinosaur-bird, feathers flapping, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/243_hurt_1.mp3",
+    "cre/243_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Chim thủy tổ Archaeopteryx"
+  },
+  {
+   "id": "cre.244.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A huge long-necked sauropod giving a deep, booming, resonant rumble, slow, close.",
+   "duration": 3.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/244_call_1.mp3",
+    "cre/244_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Khủng long đuôi roi Diplodocus"
+  },
+  {
+   "id": "cre.244.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Deep heavy grunting exhale of a huge long-necked sauropod slamming down, slow and booming, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/244_atk_1.mp3",
+    "cre/244_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Khủng long đuôi roi Diplodocus"
+  },
+  {
+   "id": "cre.244.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short deep pained moan of a huge long-necked sauropod, booming, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/244_hurt_1.mp3",
+    "cre/244_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Khủng long đuôi roi Diplodocus"
+  },
+  {
+   "id": "cre.245.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a huge marine reptile surging with powerful flipper strokes, a deep growling rumble, jaws snapping.",
+   "duration": 3.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/245_call_1.mp3",
+    "cre/245_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Bò sát cổ rắn biển Liopleurodon"
+  },
+  {
+   "id": "cre.245.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a huge pliosaur lunging with a deep water rush and a massive jaw snap, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/245_atk_1.mp3",
+    "cre/245_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Bò sát cổ rắn biển Liopleurodon"
+  },
+  {
+   "id": "cre.245.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a huge pliosaur thrashing in pain, deep gurgling growl and bubbles, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/245_hurt_1.mp3",
+    "cre/245_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Bò sát cổ rắn biển Liopleurodon"
+  },
+  {
+   "id": "cre.246.call",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A large horned dinosaur giving a deep snorting bellow with heavy nasal huffs, close.",
+   "duration": 3.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/246_call_1.mp3",
+    "cre/246_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Khủng long ba sừng Triceratops"
+  },
+  {
+   "id": "cre.246.atk",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Heavy snort and grunt of a horned dinosaur charging, close, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/246_atk_1.mp3",
+    "cre/246_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Khủng long ba sừng Triceratops"
+  },
+  {
+   "id": "cre.246.hurt",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short pained deep bellow of a horned dinosaur, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/246_hurt_1.mp3",
+    "cre/246_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Khủng long ba sừng Triceratops"
+  },
+  {
+   "id": "cre.247.call",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A small feathered raptor dinosaur giving sharp hissing shrieks and clicking chirps, close.",
+   "duration": 2.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/247_call_1.mp3",
+    "cre/247_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Khủng long lông vũ tốc độ Velociraptor"
+  },
+  {
+   "id": "cre.247.atk",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Fast vicious shriek of a raptor leaping to strike, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/247_atk_1.mp3",
+    "cre/247_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Khủng long lông vũ tốc độ Velociraptor"
+  },
+  {
+   "id": "cre.247.hurt",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short pained screech-hiss of a small raptor, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/247_hurt_1.mp3",
+    "cre/247_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Khủng long lông vũ tốc độ Velociraptor"
+  },
+  {
+   "id": "cre.248.call",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A giant pterosaur with a huge wingspan: a deep hoarse croaking call and heavy leathery wingbeats, close.",
+   "duration": 3.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/248_call_1.mp3",
+    "cre/248_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Chúa tể bầu trời Quetzalcoatlus"
+  },
+  {
+   "id": "cre.248.atk",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A giant pterosaur diving: wing whoosh and a sharp beak stab with a harsh croak, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/248_atk_1.mp3",
+    "cre/248_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Chúa tể bầu trời Quetzalcoatlus"
+  },
+  {
+   "id": "cre.248.hurt",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short pained hoarse squawk of a giant pterosaur, wings flapping, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/248_hurt_1.mp3",
+    "cre/248_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Chúa tể bầu trời Quetzalcoatlus"
+  },
+  {
+   "id": "cre.249.call",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A heavily armored dinosaur giving low grumbling honks and deep snorts, armor plates knocking softly.",
+   "duration": 3.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/249_call_1.mp3",
+    "cre/249_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Xe tăng sống Ankylosaurus"
+  },
+  {
+   "id": "cre.249.atk",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Heavy grunt as an armored dinosaur swings its bony tail club, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/249_atk_1.mp3",
+    "cre/249_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Xe tăng sống Ankylosaurus"
+  },
+  {
+   "id": "cre.249.hurt",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short deep pained grunt of an armored dinosaur, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/249_hurt_1.mp3",
+    "cre/249_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Xe tăng sống Ankylosaurus"
+  },
+  {
+   "id": "cre.250.call",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A giant thirteen-metre snake: a long deep menacing hiss, heavy scales sliding over wet ground, close.",
+   "duration": 3.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/250_call_1.mp3",
+    "cre/250_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Siêu trăn khổng lồ Titanoboa"
+  },
+  {
+   "id": "cre.250.atk",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A giant snake striking: a violent hiss burst and a heavy body lunge, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/250_atk_1.mp3",
+    "cre/250_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Siêu trăn khổng lồ Titanoboa"
+  },
+  {
+   "id": "cre.250.hurt",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short sharp pained hiss and a recoiling thrash of a giant snake, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/250_hurt_1.mp3",
+    "cre/250_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Siêu trăn khổng lồ Titanoboa"
+  },
+  {
+   "id": "cre.251.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: an early serpentine whale giving low pulsing groans and clicks.",
+   "duration": 3.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/251_call_1.mp3",
+    "cre/251_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Cá voi cổ đại sát thủ Basilosaurus"
+  },
+  {
+   "id": "cre.251.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: an early serpentine whale ramming forward with a deep water rush and a jaw crunch, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/251_atk_1.mp3",
+    "cre/251_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Cá voi cổ đại sát thủ Basilosaurus"
+  },
+  {
+   "id": "cre.251.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: short deep pained groan of an early serpentine whale, bubbles, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/251_hurt_1.mp3",
+    "cre/251_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Cá voi cổ đại sát thủ Basilosaurus"
+  },
+  {
+   "id": "cre.252.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A giant hornless rhino giving a deep rumbling snort and huffing breaths from a huge chest.",
+   "duration": 3.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/252_call_1.mp3",
+    "cre/252_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Thú khổng lồ không sừng Paraceratherium"
+  },
+  {
+   "id": "cre.252.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short angry snarl and snort of a giant hornless rhino attacking, close, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/252_atk_1.mp3",
+    "cre/252_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Thú khổng lồ không sừng Paraceratherium"
+  },
+  {
+   "id": "cre.252.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short pained cry of a giant hornless rhino, close, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/252_hurt_1.mp3",
+    "cre/252_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Thú khổng lồ không sừng Paraceratherium"
+  },
+  {
+   "id": "cre.253.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A huge flightless bird giving a deep booming hoot and low guttural honks.",
+   "duration": 2.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/253_call_1.mp3",
+    "cre/253_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Chim khủng bố khổng lồ Gastornis"
+  },
+  {
+   "id": "cre.253.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Harsh shriek and a hard beak clack of a huge flightless bird striking, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/253_atk_1.mp3",
+    "cre/253_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Chim khủng bố khổng lồ Gastornis"
+  },
+  {
+   "id": "cre.253.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short pained squawk of a huge flightless bird, feathers flapping, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/253_hurt_1.mp3",
+    "cre/253_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Chim khủng bố khổng lồ Gastornis"
+  },
+  {
+   "id": "cre.254.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A large wolf-like predatory mammal giving a deep rough growl and snarl.",
+   "duration": 2.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/254_call_1.mp3",
+    "cre/254_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Thú móng guốc ăn thịt Andrewsarchus"
+  },
+  {
+   "id": "cre.254.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short angry snarl and snort of a large wolf-like predatory mammal attacking, close, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/254_atk_1.mp3",
+    "cre/254_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Thú móng guốc ăn thịt Andrewsarchus"
+  },
+  {
+   "id": "cre.254.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short pained cry of a large wolf-like predatory mammal, close, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/254_hurt_1.mp3",
+    "cre/254_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Thú móng guốc ăn thịt Andrewsarchus"
+  },
+  {
+   "id": "cre.255.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A tiny dawn horse giving a soft high whinnying nicker and light snorts.",
+   "duration": 2.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/255_call_1.mp3",
+    "cre/255_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Ngựa thủy tổ tí hon Eohippus"
+  },
+  {
+   "id": "cre.255.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short angry snarl and snort of a tiny dawn horse attacking, close, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/255_atk_1.mp3",
+    "cre/255_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Ngựa thủy tổ tí hon Eohippus"
+  },
+  {
+   "id": "cre.255.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short pained cry of a tiny dawn horse, close, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/255_hurt_1.mp3",
+    "cre/255_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Ngựa thủy tổ tí hon Eohippus"
+  },
+  {
+   "id": "cre.256.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a giant predatory sperm whale giving loud echolocation clicks and deep resonant groans.",
+   "duration": 3.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/256_call_1.mp3",
+    "cre/256_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Cá nhà táng sát thủ Livyatan"
+  },
+  {
+   "id": "cre.256.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: a giant predatory sperm whale ramming forward with a deep water rush and a jaw crunch, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/256_atk_1.mp3",
+    "cre/256_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Cá nhà táng sát thủ Livyatan"
+  },
+  {
+   "id": "cre.256.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Underwater: short deep pained groan of a giant predatory sperm whale, bubbles, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/256_hurt_1.mp3",
+    "cre/256_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Cá nhà táng sát thủ Livyatan"
+  },
+  {
+   "id": "cre.257.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A tall terror bird giving a harsh shrieking call and clacking its huge hooked beak.",
+   "duration": 2.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/257_call_1.mp3",
+    "cre/257_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Chim săn mồi Nam Mỹ Phorusrhacos"
+  },
+  {
+   "id": "cre.257.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Harsh shriek and a hard beak clack of a tall terror bird striking, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/257_atk_1.mp3",
+    "cre/257_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Chim săn mồi Nam Mỹ Phorusrhacos"
+  },
+  {
+   "id": "cre.257.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short pained squawk of a tall terror bird, feathers flapping, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/257_hurt_1.mp3",
+    "cre/257_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Chim săn mồi Nam Mỹ Phorusrhacos"
+  },
+  {
+   "id": "cre.258.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A giant caiman giving a deep vibrating bellow that ripples the water, crocodilian rumble.",
+   "duration": 3.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/258_call_1.mp3",
+    "cre/258_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Cá sấu Caiman khổng lồ Purussaurus"
+  },
+  {
+   "id": "cre.258.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Violent jaw snap and splash of a giant caiman lunging, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/258_atk_1.mp3",
+    "cre/258_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Cá sấu Caiman khổng lồ Purussaurus"
+  },
+  {
+   "id": "cre.258.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short pained deep hiss-growl of a giant caiman thrashing, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/258_hurt_1.mp3",
+    "cre/258_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Cá sấu Caiman khổng lồ Purussaurus"
+  },
+  {
+   "id": "cre.259.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A giant elephant relative with downturned tusks giving a deep rumbling trumpet.",
+   "duration": 3.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/259_call_1.mp3",
+    "cre/259_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Voi răng cuốc Deinotherium"
+  },
+  {
+   "id": "cre.259.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short angry trumpet blast of a giant elephant relative charging, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/259_atk_1.mp3",
+    "cre/259_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Voi răng cuốc Deinotherium"
+  },
+  {
+   "id": "cre.259.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short pained trumpeting squeal of a giant elephant relative, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/259_hurt_1.mp3",
+    "cre/259_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Voi răng cuốc Deinotherium"
+  },
+  {
+   "id": "cre.260.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "An early hominin calling out: ape-like hoots and soft grunts, no words, no speech.",
+   "duration": 2.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/260_call_1.mp3",
+    "cre/260_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Vượn người phương Nam Australopithecus"
+  },
+  {
+   "id": "cre.261.call",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A woolly mammoth giving a loud brassy trumpet call followed by a deep rumble, close.",
+   "duration": 3.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/261_call_1.mp3",
+    "cre/261_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Voi Ma mút lông xoăn"
+  },
+  {
+   "id": "cre.261.atk",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short angry trumpet blast of a charging mammoth, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/261_atk_1.mp3",
+    "cre/261_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Voi Ma mút lông xoăn"
+  },
+  {
+   "id": "cre.261.hurt",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short pained trumpeting squeal and a deep rumble of a mammoth, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/261_hurt_1.mp3",
+    "cre/261_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Voi Ma mút lông xoăn"
+  },
+  {
+   "id": "cre.262.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A giant ground sloth giving slow deep moaning groans and heavy breaths.",
+   "duration": 3.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/262_call_1.mp3",
+    "cre/262_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Lười đất khổng lồ Megatherium"
+  },
+  {
+   "id": "cre.262.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short angry snarl and snort of a giant ground sloth attacking, close, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/262_atk_1.mp3",
+    "cre/262_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Lười đất khổng lồ Megatherium"
+  },
+  {
+   "id": "cre.262.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short pained cry of a giant ground sloth, close, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/262_hurt_1.mp3",
+    "cre/262_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Lười đất khổng lồ Megatherium"
+  },
+  {
+   "id": "cre.263.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A woolly rhinoceros giving aggressive snorts and a deep huffing grunt.",
+   "duration": 2.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/263_call_1.mp3",
+    "cre/263_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Tê giác lông mượt Coelodonta"
+  },
+  {
+   "id": "cre.263.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short angry snarl and snort of a woolly rhinoceros attacking, close, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/263_atk_1.mp3",
+    "cre/263_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Tê giác lông mượt Coelodonta"
+  },
+  {
+   "id": "cre.263.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short pained cry of a woolly rhinoceros, close, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/263_hurt_1.mp3",
+    "cre/263_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Tê giác lông mượt Coelodonta"
+  },
+  {
+   "id": "cre.264.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A dodo bird giving soft low cooing and gurgling honks.",
+   "duration": 2.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/264_call_1.mp3",
+    "cre/264_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Chim Dodo đảo Mauritius"
+  },
+  {
+   "id": "cre.264.atk",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Harsh shriek and a hard beak clack of a dodo striking, one-shot.",
+   "duration": 0.8,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/264_atk_1.mp3",
+    "cre/264_atk_2.mp3"
+   ],
+   "vn": "Gầm/rít khi ra đòn: Chim Dodo đảo Mauritius"
+  },
+  {
+   "id": "cre.264.hurt",
+   "group": "cre",
+   "tier": "extra",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Short pained squawk of a dodo, feathers flapping, one-shot.",
+   "duration": 0.7,
+   "prompt_influence": 0.45,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/264_hurt_1.mp3",
+    "cre/264_hurt_2.mp3"
+   ],
+   "vn": "Kêu đau: Chim Dodo đảo Mauritius"
+  },
+  {
+   "id": "cre.301.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Cinematic sound of the Sun: deep roaring plasma rumble, slowly surging solar flares, a low powerful drone, no music.",
+   "duration": 3.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/301_call_1.mp3",
+    "cre/301_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Mặt Trời (Ngôi sao lùn vàng G2V)"
+  },
+  {
+   "id": "cre.302.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Empty lunar ambience: a very soft airy low hum with a faint dusty crunch, calm and still, no music.",
+   "duration": 3.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/302_call_1.mp3",
+    "cre/302_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Mặt Trăng (Vệ tinh tự nhiên của Trái Đất)"
+  },
+  {
+   "id": "cre.303.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Thin cold Martian wind blowing dust across rocks, faint whistling, desolate, no music.",
+   "duration": 3.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/303_call_1.mp3",
+    "cre/303_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Hành tinh Đỏ Sao Hỏa"
+  },
+  {
+   "id": "cre.304.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Gas giant storm: a deep endless swirling roar of winds and distant rumbling thunder, vast, no music.",
+   "duration": 3.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/304_call_1.mp3",
+    "cre/304_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Vua hành tinh khí Sao Mộc"
+  },
+  {
+   "id": "cre.305.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Saturn's rings: a soft icy crystalline shimmer over a gentle low hum, calm, no music.",
+   "duration": 3.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/305_call_1.mp3",
+    "cre/305_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Chúa tể vành đai Sao Thổ"
+  },
+  {
+   "id": "cre.306.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A massive asteroid streaking through the sky with a rising roar, then a colossal distant impact boom and a rolling shockwave, no music.",
+   "duration": 3.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/306_call_1.mp3",
+    "cre/306_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Thiên thạch hủy diệt Chicxulub"
+  },
+  {
+   "id": "cre.307.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Supermassive black hole: an ultra-deep warping drone, slow gravitational rumble, an eerie stretched whoosh, no music.",
+   "duration": 3.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/307_call_1.mp3",
+    "cre/307_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Hố đen siêu khối lượng Sagittarius A*"
+  },
+  {
+   "id": "cre.308.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "A comet passing: a soft icy hiss and a long airy whoosh with faint crackling, no music.",
+   "duration": 3.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/308_call_1.mp3",
+    "cre/308_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Sao chổi chu kỳ Halley"
+  },
+  {
+   "id": "cre.309.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Venus surface: a thick hot crushing atmosphere, slow heavy wind roar, distant volcanic rumble, no music.",
+   "duration": 3.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/309_call_1.mp3",
+    "cre/309_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Hành tinh nhà kính Sao Kim"
+  },
+  {
+   "id": "cre.310.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Icy giant planet: cold hollow wind and a slow swirling drone, no music.",
+   "duration": 3.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/310_call_1.mp3",
+    "cre/310_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Người khổng lồ băng nghiêng trục Sao Thiên Vương"
+  },
+  {
+   "id": "cre.311.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Europa: deep creaking and cracking of a thick ice shell, muffled ocean currents beneath, no music.",
+   "duration": 3.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/311_call_1.mp3",
+    "cre/311_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Mặt trăng đại dương ngầm Europa"
+  },
+  {
+   "id": "cre.312.call",
+   "group": "cre",
+   "tier": "refresh",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Millisecond pulsar: an extremely fast rhythmic pulsing buzz, electric radio-like ticking, no music.",
+   "duration": 3.0,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/312_call_1.mp3",
+    "cre/312_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Sao Neutron xung từ Pulsar"
+  },
+  {
+   "id": "cre.999.call",
+   "group": "cre",
+   "tier": "core",
+   "model": "eleven_text_to_sound_v3",
+   "text": "Stone age camp: flint knapping clicks and a crackling campfire, no voices, no speech.",
+   "duration": 2.5,
+   "prompt_influence": 0.4,
+   "loop": false,
+   "variants": 2,
+   "post": "oneshot",
+   "files": [
+    "cre/999_call_1.mp3",
+    "cre/999_call_2.mp3"
+   ],
+   "vn": "Tiếng đặc trưng: Người tinh khôn hiện đại"
+  }
+ ]
+}

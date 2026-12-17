@@ -191,6 +191,21 @@ class EvoLifeSoundEngine {
     this._tone(510, 0.07, 'sine', 0.1, 0, 680);
   }
 
+  // Âm thanh lắc 3 viên xúc xắc Gambling kịch tính
+  diceRoll() {
+    for (let i = 0; i < 6; i++) {
+      this._tone(360 + (i % 3) * 140, 0.055, 'triangle', 0.11, i * 0.08, 620);
+    }
+    this._tone(784, 0.18, 'sine', 0.15, 0.52);
+  }
+
+  // Nhịp chân bước lắc lư tiến sang ô bàn cờ tiếp theo
+  marchStep() {
+    [220, 277, 246, 330].forEach((f, i) => {
+      this._tone(f, 0.1, 'triangle', 0.1, i * 0.24, f * 0.8);
+    });
+  }
+
   attack(creatureId = null) {
     this._tone(240, 0.18, 'sawtooth', 0.16, 0, 75);
     this._tone(120, 0.24, 'square', 0.12, 0.05, 48);

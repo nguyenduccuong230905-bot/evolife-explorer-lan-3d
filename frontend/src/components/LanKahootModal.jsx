@@ -776,7 +776,7 @@ const LanKahootModal = ({
   const isHostArenaActive = role === 'host' && HOST_ARENA_STAGES.includes(stage);
 
   return (
-    <div className="fixed inset-0 z-[120] h-screen bg-[#080d1a]/95 backdrop-blur-xl flex flex-col overflow-hidden text-white">
+    <div className="fixed inset-0 z-[120] bg-[#080d1a]/95 backdrop-blur-xl flex flex-col overflow-hidden text-white">
       {/* THANH TIÊU ĐỀ TRÊN CÙNG GỌN GÀNG */}
       <div className="w-full px-4 md:px-5 py-2 bg-black/60 border-b border-neonCyan/30 flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -946,7 +946,8 @@ const LanKahootModal = ({
       {/* NGƯỜI CHƠI: GIAO DIỆN MÃ PIN 6 SỐ & CHỌN ICON AVATAR */}
       {/* =================================================================== */}
       {role === 'player' && stage === 'setup' && (
-        <div className="flex-1 min-h-0 flex items-center justify-center p-4 overflow-y-auto">
+        <div className="flex-1 min-h-0 flex flex-col p-4 overflow-y-auto">
+          <div className="my-auto mx-auto w-full max-w-md shrink-0">
           {joinStep === 'pin' ? (
             <div className="w-full max-w-md bg-[#11192c] border border-emerald-400/45 rounded-3xl p-6 shadow-[0_20px_50px_rgba(0,0,0,0.6)] space-y-4">
               <div>
@@ -1088,6 +1089,7 @@ const LanKahootModal = ({
               </form>
             </div>
           )}
+          </div>
         </div>
       )}
 
@@ -1175,9 +1177,10 @@ const LanKahootModal = ({
       {/* SẢNH CHỜ 2 ĐỘI — DANH SÁCH NGƯỜI CHƠI CUỘN TRONG KHUNG RIÊNG (30+ BOT) */}
       {/* =================================================================== */}
       {stage === 'lobby' && (
-        <div className="flex-1 min-h-0 w-full max-w-6xl mx-auto px-4 py-3 flex flex-col gap-3">
+        <div className="flex-1 min-h-0 w-full max-w-6xl mx-auto px-4 py-3 overflow-y-auto md:overflow-hidden flex flex-col">
+          <div className="my-auto md:my-0 w-full shrink-0 md:shrink md:flex-1 md:min-h-0 flex flex-col gap-3">
           <div className="bg-[#11192c] border border-slate-700/90 rounded-2xl p-4 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 shadow-xl shrink-0">
-            <div className="space-y-1.5 flex-1 min-w-0">
+            <div className="space-y-1.5 w-full lg:w-auto flex-1 min-w-0">
               <span className="text-[10px] font-orbitron text-emerald-300 uppercase tracking-widest">
                 SẢNH CHỜ VIỄN CHINH 20 QUÁI THÚ A.I · {questionCount} CÂU HỎI
               </span>
@@ -1349,7 +1352,7 @@ const LanKahootModal = ({
           )}
 
           {/* HAI CỘT PHÂN ĐỘI PHE A & PHE B — CUỘN ĐỘC LẬP BÊN TRONG KHI ĐÔNG NGƯỜI (30+ BOT) */}
-          <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="md:flex-1 md:min-h-0 grid grid-cols-1 md:grid-cols-2 gap-4">
             {[
               { key: 'A', title: 'Phe A', list: teamAPlayers, topBorder: 'border-t-[#ff6b6b]', accentText: 'text-[#ff6b6b]', btnCls: 'border-[#ff6b6b]/60 hover:bg-[#ff6b6b]/20 text-rose-200' },
               { key: 'B', title: 'Phe B', list: teamBPlayers, topBorder: 'border-t-[#5271ff]', accentText: 'text-[#7aa2ff]', btnCls: 'border-[#5271ff]/60 hover:bg-[#5271ff]/20 text-blue-200' }
@@ -1358,7 +1361,7 @@ const LanKahootModal = ({
               return (
                 <article
                   key={teamCol.key}
-                  className={`h-full min-h-0 bg-[#11192c] rounded-2xl border border-slate-800 border-t-4 ${teamCol.topBorder} p-4 flex flex-col shadow-lg`}
+                  className={`md:h-full md:min-h-0 bg-[#11192c] rounded-2xl border border-slate-800 border-t-4 ${teamCol.topBorder} p-4 flex flex-col shadow-lg`}
                 >
                   <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-slate-800 shrink-0">
                     <h4 className={`font-orbitron font-black text-lg ${teamCol.accentText}`}>
@@ -1370,11 +1373,11 @@ const LanKahootModal = ({
                   </div>
 
                   {teamCol.list.length === 0 ? (
-                    <div className="flex-1 min-h-0 flex items-center justify-center font-exo text-sm text-gray-500">
+                    <div className="py-4 md:py-0 md:flex-1 md:min-h-0 flex items-center justify-center font-exo text-sm text-gray-500">
                       Chưa có thành viên nào trong {teamCol.title}
                     </div>
                   ) : (
-                    <ul className="flex-1 min-h-0 overflow-y-auto pr-1.5 space-y-2">
+                    <ul className="max-h-48 md:max-h-none md:flex-1 md:min-h-0 overflow-y-auto pr-1.5 space-y-2">
                       {teamCol.list.map((p) => (
                         <li
                           key={p.id}
@@ -1426,6 +1429,7 @@ const LanKahootModal = ({
               );
             })}
           </div>
+          </div>
         </div>
       )}
 
@@ -1461,8 +1465,8 @@ const LanKahootModal = ({
           </div>
 
           {stage === 'creature_result' ? (
-            <div className="flex-1 min-h-0 flex items-center justify-center">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 w-full max-w-3xl">
+            <div className="flex-1 min-h-0 overflow-y-auto flex flex-col">
+              <div className="my-auto mx-auto grid grid-cols-1 md:grid-cols-2 gap-4 w-full max-w-3xl shrink-0">
                 {[
                   { key: 'A', data: selectedCreaturesPair.A, label: '🔴 CHIẾN THẦN PHE A', border: 'border-[#ff6b6b]' },
                   { key: 'B', data: selectedCreaturesPair.B, label: '🔵 CHIẾN THẦN PHE B', border: 'border-[#5271ff]' }
@@ -1859,7 +1863,8 @@ const LanKahootModal = ({
       {/* GIAO DIỆN NGƯỜI CHƠI (PLAYER) Ở PHA CÂU HỎI, BẦU CHIÊU & CUỐI TRẬN */}
       {/* =================================================================== */}
       {role === 'player' && (stage === 'question' || stage === 'reveal') && qData && (
-        <div className="flex-1 min-h-0 w-full max-w-4xl mx-auto px-4 py-3 overflow-y-auto flex flex-col justify-center gap-3">
+        <div className="flex-1 min-h-0 w-full max-w-4xl mx-auto px-4 py-3 overflow-y-auto flex flex-col">
+          <div className="my-auto w-full shrink-0 flex flex-col gap-3">
           {stage === 'question' ? (
             <>
               <div className="flex items-center justify-between bg-[#11192c] px-4 py-2 rounded-xl border border-slate-700 shrink-0">
@@ -1927,6 +1932,7 @@ const LanKahootModal = ({
               </div>
             )
           )}
+          </div>
         </div>
       )}
 
@@ -2138,8 +2144,8 @@ const LanKahootModal = ({
           )}
 
           {stage === 'battle_result' && battleResult && (
-            <div className="flex-1 min-h-0 flex items-center justify-center">
-              <div className="max-w-lg w-full bg-[#11192c] border-2 border-amber-400/60 rounded-2xl p-5 text-center space-y-2.5">
+            <div className="flex-1 min-h-0 overflow-y-auto flex flex-col">
+              <div className="my-auto mx-auto max-w-lg w-full shrink-0 bg-[#11192c] border-2 border-amber-400/60 rounded-2xl p-5 text-center space-y-2.5">
                 {(() => {
                   const mySide = myTeam === 'B' ? battleResult.teamB : battleResult.teamA;
                   return (
@@ -2188,8 +2194,9 @@ const LanKahootModal = ({
       )}
 
       {role === 'player' && stage === 'finished' && finishSummary && (
-        <div className="flex-1 min-h-0 w-full max-w-5xl mx-auto px-4 py-3 grid grid-cols-1 lg:grid-cols-12 gap-3">
-          <div className="lg:col-span-7 min-h-0 bg-[#11192c] border-2 border-yellow-400 rounded-2xl p-5 flex flex-col justify-between gap-3">
+        <div className="flex-1 min-h-0 w-full max-w-5xl mx-auto px-4 py-3 overflow-y-auto lg:overflow-hidden flex flex-col">
+          <div className="my-auto lg:my-0 w-full shrink-0 lg:shrink lg:flex-1 lg:min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3">
+          <div className="lg:col-span-7 lg:min-h-0 bg-[#11192c] border-2 border-yellow-400 rounded-2xl p-5 flex flex-col justify-between gap-3">
             <div className="space-y-2">
               <span className="inline-block px-3 py-0.5 rounded-full bg-yellow-400/20 border border-yellow-300 font-orbitron font-bold text-[10px] text-yellow-300 uppercase">
                 {finishSummary.forfeit ? '🏳️ XỬ THẮNG DO BỎ CUỘC' : '🏆 KẾT QUẢ CHUNG CUỘC'}
@@ -2226,11 +2233,11 @@ const LanKahootModal = ({
             </button>
           </div>
 
-          <div className="lg:col-span-5 min-h-0 bg-[#11192c] border border-slate-800 rounded-2xl p-4 flex flex-col">
+          <div className="lg:col-span-5 lg:min-h-0 bg-[#11192c] border border-slate-800 rounded-2xl p-4 flex flex-col">
             <h4 className="font-orbitron font-bold text-xs text-neonCyan uppercase mb-2 shrink-0">
               🏅 Bảng Xếp Hạng Cá Nhân ({finishSummary.leaderboard?.length || 0})
             </h4>
-            <div className="flex-1 min-h-0 overflow-y-auto space-y-1.5 pr-1.5">
+            <div className="max-h-60 lg:max-h-none lg:flex-1 lg:min-h-0 overflow-y-auto space-y-1.5 pr-1.5">
               {(finishSummary.leaderboard || []).map((item) => (
                 <div
                   key={item.id}
@@ -2245,6 +2252,7 @@ const LanKahootModal = ({
                 </div>
               ))}
             </div>
+          </div>
           </div>
         </div>
       )}

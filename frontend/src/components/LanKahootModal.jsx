@@ -1,17 +1,16 @@
 // ============================================================================
 // frontend/src/components/LanKahootModal.jsx
-// ĐẤU TRƯỜNG LAN 2 ĐỘI VIỄN CHINH SĂN 20 QUÁI THÚ A.I (KIỂU BÀN CỜ MONOPOLY)
+// ĐẤU TRƯỜNG LAN 2 ĐỘI VIỄN CHINH SĂN 20 QUÁI THÚ A.I (BỐ CỤC 1366x768 KHÔNG CUỘN)
 // ----------------------------------------------------------------------------
-// - Giữ trọn vẹn Sảnh chờ 2 Đội (Phe A vs Phe B), Mã PIN 6 số, Chọn Biệt danh &
-//   Icon người dùng, Đổi Phe, Tạm dừng/Tiếp tục của bạn A + Cơ chế xử thắng
-//   tức thì khi 1 đội tất cả thành viên bỏ ngang giữa chừng.
-// - Chuẩn 1 trận 20 Câu hỏi từ Ngân hàng 1.081+ câu EvoLife RAM Pool.
-// - Bàn cờ 20 Sinh vật A.I học chiến thuật (3 ô đầu làm phép thử thăm dò, càng
-//   về sau A.I càng khôn: đón lõng Thủ trước Special, xả Special khi người chơi
-//   yếu nhất).
-// - Tích hợp nút 🎲 XÚC XẮC ĐỊNH MỆNH (GAMBLING — Cược tất tay toàn bộ AP hiện
-//   tại, tối thiểu = AP của chiêu Special, tung 3 viên xúc xắc bí ẩn).
-// - Cuối trận vinh danh ĐỘI HẠ GỤC ĐƯỢC NHIỀU SINH VẬT NHẤT!
+// - Giữ nguyên 100% logic WebSocket, state, sảnh chờ 2 đội, PIN 6 số, Gambling.
+// - Tối ưu cho 1366x768 không cuộn trang ở bất kỳ pha nào, nhưng không cắt nội
+//   dung: danh sách người chơi ở sảnh chờ (30+ người/bot) và bảng điểm cuối trận
+//   cuộn mượt trong khung riêng (min-h-0 overflow-y-auto).
+// - Hai thẻ đội gộp thành 1 hàng mỏng (tên con, thanh HP + Ghost-HP, AP, số hạ).
+// - Bàn cờ 20 ô thu thành 1 thanh tiến trình mỏng 20 đốt (ô hiện tại sáng lên).
+// - Pha câu hỏi của Host: nửa trên là Đấu trường 3D (camera sau lưng, giữ nguyên
+//   WebGL instance xuyên suốt trận), nửa dưới là câu hỏi + 4 đáp án.
+// - Bảng "Bộ não A.I" chuyển thành lớp phủ nhỏ ở góc trên-trái Đấu trường 3D.
 // ============================================================================
 
 import React, { useState, useEffect, useRef, Suspense } from 'react';
@@ -30,6 +29,15 @@ const OPTION_STYLES = [
   { shape: '■', bg: 'bg-emerald-600/90 hover:bg-emerald-500 border-emerald-400', dim: 'bg-emerald-950/40 border-emerald-900 opacity-45' }
 ];
 
+const HOST_ARENA_STAGES = [
+  'creature_result',
+  'question',
+  'reveal',
+  'action_vote',
+  'battle_result',
+  'finished'
+];
+
 const LanKahootModal = ({
   isOpen,
   onClose,
@@ -45,7 +53,7 @@ const LanKahootModal = ({
   const [infoMsg, setInfoMsg] = useState('');
   const [isMuted, setIsMuted] = useState(evolifeSfx.muted);
 
-  // Cấu hình tạo phòng của Host — Mặc định chuẩn 20 câu hỏi theo yêu cầu!
+  // Cấu hình tạo phòng của Host
   const [roomTitle, setRoomTitle] = useState('Viễn Chinh Săn 20 Quái Thú A.I');
   const [topic, setTopic] = useState('all');
   const [questionCount, setQuestionCount] = useState(20);
@@ -72,7 +80,7 @@ const LanKahootModal = ({
   const [hitShake, setHitShake] = useState({ A: false, B: false });
   const prevHpRef = useRef({ A: 100, B: 100 });
 
-  // Giao diện 2 bước vào phòng của bạn A
+  // Giao diện 2 bước vào phòng
   const [joinStep, setJoinStep] = useState('pin'); // 'pin' | 'profile'
   const [verifiedRoomInfo, setVerifiedRoomInfo] = useState(null);
   const [nickname, setNickname] = useState(defaultNickname || '');
@@ -195,6 +203,7 @@ const LanKahootModal = ({
     setFinishSummary(null);
     setBattleResult(null);
     setExpedition(null);
+    setAiPreview(null);
     setIsPaused(false);
     if (msgText) setInfoMsg(msgText);
   };
@@ -232,6 +241,7 @@ const LanKahootModal = ({
           setPlayers([]);
           setFinishSummary(null);
           setBattleResult(null);
+          setAiPreview(null);
           setGhostHp({ A: 100, B: 100 });
           prevHpRef.current = { A: 100, B: 100 };
           setStage('lobby');
@@ -569,6 +579,16 @@ const LanKahootModal = ({
   const canHostStart = teamAPlayers.length >= 1 && teamBPlayers.length >= 1;
 
   const arenaCreatureA =
+    (stage === 'finished' && finishSummary?.teamA
+      ? {
+          maDaiDien: finishSummary.teamA.creatureId,
+          creatureId: finishSummary.teamA.creatureId,
+          tenDaiDien: finishSummary.teamA.creatureName,
+          bieuTuong: finishSummary.teamA.creatureIcon,
+          modelUrl: finishSummary.teamA.modelUrl,
+          archetype: finishSummary.teamA.archetype
+        }
+      : null) ||
     selectedCreaturesPair.A ||
     (teamsState.A?.creatureId
       ? {
@@ -582,6 +602,16 @@ const LanKahootModal = ({
       : null);
 
   const arenaCreatureB =
+    (stage === 'finished' && finishSummary?.teamB
+      ? {
+          maDaiDien: finishSummary.teamB.creatureId,
+          creatureId: finishSummary.teamB.creatureId,
+          tenDaiDien: finishSummary.teamB.creatureName,
+          bieuTuong: finishSummary.teamB.creatureIcon,
+          modelUrl: finishSummary.teamB.modelUrl,
+          archetype: finishSummary.teamB.archetype
+        }
+      : null) ||
     selectedCreaturesPair.B ||
     (teamsState.B?.creatureId
       ? {
@@ -596,70 +626,37 @@ const LanKahootModal = ({
 
   const activeBoss = expedition?.currentBoss || qData?.currentBoss || battleVoteInit?.currentBoss || null;
 
-  // ==========================================================================
-  // DẢI BÀN CỜ VIỄN CHINH 20 Ô SINH VẬT KIỂU CỜ TỶ PHÚ MONOPOLY
-  // ==========================================================================
-  const renderMonopolyExpeditionStrip = () => {
-    if (['setup', 'lobby'].includes(stage) || !expedition?.board) return null;
-
-    return (
-      <div className="w-full max-w-5xl mx-auto px-4 pt-2.5">
-        <div className="bg-[#0e1526]/95 border border-amber-400/35 rounded-2xl p-2.5 space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-orbitron">
-            <span className="text-amber-300 font-bold">
-              🎲 BÀN CỜ VIỄN CHINH 20 SINH VẬT A.I (Ô #{Math.min(20, (expedition.currentTileIdx || 0) + 1)}/20)
-            </span>
-            <div className="flex items-center gap-3 font-exo text-xs">
-              <span className="text-gray-400">🔍 Ô 1-3: Phép thử A.I</span>
-              <span className="text-cyan-300">🧠 Ô 4-9: Thích nghi</span>
-              <span className="text-purple-300">👑 Ô 10-20: Bậc thầy bắt bài</span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-10 md:grid-cols-20 gap-1">
-            {expedition.board.map((tile) => {
-              const slainByA = tile.defeatedBy === 'A';
-              const slainByB = tile.defeatedBy === 'B';
-              const isCur = tile.isCurrent;
-
-              let cls = 'bg-slate-900/90 border-slate-700 text-gray-400';
-              if (slainByA) cls = 'bg-rose-950/85 border-[#ff6b6b] text-rose-200';
-              else if (slainByB) cls = 'bg-blue-950/85 border-[#5271ff] text-blue-200';
-              else if (isCur) cls = 'bg-amber-500/30 border-amber-300 text-white ring-2 ring-amber-400 animate-pulse';
-
-              return (
-                <div
-                  key={tile.tileIndex}
-                  title={`Ô #${tile.tileIndex}: ${tile.name} (AI IQ ${tile.iqLevel}%)`}
-                  className={`relative rounded-lg border px-1 py-1 text-center flex flex-col items-center justify-center min-h-[42px] transition-all ${cls}`}
-                >
-                  <span className="text-[9px] font-orbitron opacity-75">#{tile.tileIndex}</span>
-                  <span className="text-sm leading-none">{tile.icon}</span>
-                  {(slainByA || slainByB) && (
-                    <span
-                      className={`mt-0.5 px-1 rounded text-[8px] font-orbitron font-black ${
-                        slainByA ? 'bg-[#ff6b6b] text-black' : 'bg-[#5271ff] text-white'
-                      }`}
-                    >
-                      {slainByA ? 'A' : 'B'}
-                    </span>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-    );
-  };
+  // Dữ liệu lớp phủ nhỏ "Bộ não A.I" ở góc trên-trái của Đấu trường 3D
+  const aiOverlayData = (() => {
+    if (stage === 'finished') return null;
+    if (stage === 'battle_result' && battleResult?.bossDecision) {
+      return {
+        badge: `IQ ${battleResult.bossDecision.iqLevel}% · ${battleResult.bossDecision.aiTier}`,
+        text: `${battleResult.bossBefore?.name || 'Boss'}: ${battleResult.bossDecision.reasoning}`
+      };
+    }
+    if (aiPreview) {
+      return {
+        badge: `IQ ${aiPreview.iqLevel || activeBoss?.iqLevel || 20}% · ${aiPreview.aiTier || activeBoss?.aiTier || 'PROBE'}`,
+        text: `Dự báo Special — Phe A: ${Math.round((aiPreview.predA?.pSpecial || 0) * 100)}% · Phe B: ${Math.round((aiPreview.predB?.pSpecial || 0) * 100)}%`
+      };
+    }
+    if (activeBoss) {
+      return {
+        badge: `IQ ${activeBoss.iqLevel}% · ${activeBoss.aiTier || 'PROBE'}`,
+        text: `${activeBoss.stageLabel} — Đang quan sát thói quen ra đòn của 2 đội`
+      };
+    }
+    return null;
+  })();
 
   // ==========================================================================
-  // BẢNG ĐIỂM 2 ĐỘI: SỐ SINH VẬT HẠ GỤC 💀 + GHOST-HP + ĐIỂM HÀNH ĐỘNG AP
+  // HAI THẺ ĐỘI GỘP THÀNH MỘT HÀNG MỎNG: TÊN CON, THANH HP, AP, SỐ QUÁI ĐÃ HẠ
   // ==========================================================================
-  const renderTwoTeamScoreboard = () => {
+  const renderMergedThinTeamBar = () => {
     if (['setup', 'lobby'].includes(stage)) return null;
 
-    const renderSideCard = (letter) => {
+    const renderTeamHalf = (letter) => {
       const t = teamsState[letter] || { hp: 100, maxHp: 100, score: 0, kills: 0, ap: null };
       const isA = letter === 'A';
       const isMine = role === 'player' && myTeam === letter;
@@ -669,96 +666,134 @@ const LanKahootModal = ({
 
       return (
         <div
-          className={`relative rounded-2xl p-3.5 bg-[#0f172a]/90 border-t-4 border transition-transform ${
-            isA ? 'border-t-[#ff6b6b] border-rose-500/35' : 'border-t-[#5271ff] border-blue-500/35'
-          } ${isMine ? 'ring-2 ring-yellow-400/70' : ''} ${shaking ? 'animate-bounce' : ''}`}
+          className={`flex items-center gap-2 px-3 py-1 rounded-xl bg-[#0f172a]/95 border transition-transform min-w-0 ${
+            isA ? 'border-rose-500/45' : 'border-blue-500/45'
+          } ${isMine ? 'ring-1 ring-yellow-400/80' : ''} ${shaking ? 'animate-bounce' : ''}`}
         >
-          <div className="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
-            <div className="flex items-center gap-2">
-              <span className={`font-orbitron font-black text-sm md:text-base ${isA ? 'text-[#ff6b6b]' : 'text-[#7aa2ff]'}`}>
-                {isA ? '🔴 PHE A' : '🔵 PHE B'}
-              </span>
-              {isMine && (
-                <span className="px-2 py-0.5 rounded-full bg-yellow-400/20 border border-yellow-400/60 text-[10px] font-orbitron font-bold text-yellow-300">
-                  Đội bạn
-                </span>
-              )}
-            </div>
+          <span className={`font-orbitron font-black text-xs whitespace-nowrap ${isA ? 'text-[#ff6b6b]' : 'text-[#7aa2ff]'}`}>
+            {isA ? '🔴 A' : '🔵 B'}
+          </span>
 
-            <div className="flex items-center gap-1.5 text-xs font-orbitron font-bold">
-              <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/60 text-emerald-300">
-                💀 Hạ {t.kills || 0} quái
-              </span>
-              <span className="px-2 py-0.5 rounded-full bg-slate-800 border border-slate-600 text-cyan-300">
-                {t.score} đ
-              </span>
-              <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300">
-                {t.ap === null || t.ap === undefined ? '🔒 ? AP' : `⚡ ${t.ap} AP`}
-              </span>
-            </div>
-          </div>
+          <span className="font-exo font-bold text-xs text-white truncate max-w-[145px] lg:max-w-[180px]" title={t.creatureName || 'Đang chọn...'}>
+            {t.creatureIcon || '❔'} {t.creatureName || 'Đang chọn...'}
+          </span>
 
-          <div className="flex items-center justify-between text-xs font-exo text-gray-200 mb-1">
-            <span className="font-bold truncate">
-              {t.creatureIcon || '❔'} {t.creatureName || 'Đang bình chọn Chiến thần...'}
-            </span>
-            <span className="font-orbitron font-bold text-white">
-              HP {t.hp}/{t.maxHp}
+          <div className="flex-1 min-w-[72px] flex items-center gap-1.5">
+            <div className="relative flex-1 h-2.5 rounded-full bg-slate-950 border border-white/15 overflow-hidden">
+              <div
+                style={{ width: `${ghostPct}%` }}
+                className="absolute inset-y-0 left-0 bg-amber-300/65 transition-all duration-700 ease-out"
+              />
+              <div
+                style={{ width: `${hpPct}%` }}
+                className={`relative h-full transition-all duration-300 ${
+                  hpPct > 50
+                    ? 'bg-gradient-to-r from-emerald-500 to-green-400'
+                    : hpPct > 25
+                    ? 'bg-gradient-to-r from-amber-500 to-yellow-400'
+                    : 'bg-gradient-to-r from-red-600 to-rose-400'
+                }`}
+              />
+            </div>
+            <span className="font-orbitron font-bold text-[10px] text-gray-200 whitespace-nowrap tabular-nums">
+              {t.hp}/{t.maxHp}
             </span>
           </div>
 
-          <div className="relative w-full h-3 rounded-full bg-slate-950 border border-white/15 overflow-hidden">
-            <div
-              style={{ width: `${ghostPct}%` }}
-              className="absolute inset-y-0 left-0 bg-amber-300/65 transition-all duration-700 ease-out"
-            />
-            <div
-              style={{ width: `${hpPct}%` }}
-              className={`relative h-full transition-all duration-300 ${
-                hpPct > 50
-                  ? 'bg-gradient-to-r from-emerald-500 to-green-400'
-                  : hpPct > 25
-                  ? 'bg-gradient-to-r from-amber-500 to-yellow-400'
-                  : 'bg-gradient-to-r from-red-600 to-rose-400'
-              }`}
-            />
-          </div>
+          <span className="px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/50 font-orbitron font-bold text-[10px] text-amber-300 whitespace-nowrap tabular-nums">
+            {t.ap === null || t.ap === undefined ? '? AP' : `⚡${t.ap} AP`}
+          </span>
+
+          <span className="px-2 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/50 font-orbitron font-bold text-[10px] text-emerald-300 whitespace-nowrap tabular-nums">
+            💀 {t.kills || 0}
+          </span>
         </div>
       );
     };
 
     return (
-      <div className="w-full max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-3 px-4 pt-3">
-        {renderSideCard('A')}
-        {renderSideCard('B')}
+      <div className="w-full max-w-6xl mx-auto px-4 pt-1.5 shrink-0">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+          {renderTeamHalf('A')}
+          {renderTeamHalf('B')}
+        </div>
       </div>
     );
   };
 
+  // ==========================================================================
+  // BÀN CỜ 20 Ô THU THÀNH MỘT THANH TIẾN TRÌNH MỎNG (Ô HIỆN TẠI SÁNG LÊN)
+  // ==========================================================================
+  const renderThinMonopolyProgressBar = () => {
+    if (['setup', 'lobby'].includes(stage) || !expedition?.board) return null;
+    const totalTiles = expedition.board.length || 20;
+    const curTileNum = Math.min(totalTiles, (expedition.currentTileIdx || 0) + 1);
+
+    return (
+      <div className="w-full max-w-6xl mx-auto px-4 pt-1 shrink-0">
+        <div className="bg-[#0e1526]/95 border border-slate-700/80 rounded-xl px-3 py-1 flex items-center gap-2.5">
+          <span className="font-orbitron font-bold text-[10px] text-amber-300 whitespace-nowrap">
+            🎲 Ô {curTileNum}/{totalTiles}
+          </span>
+
+          <div
+            className="flex-1 grid gap-1 items-center"
+            style={{ gridTemplateColumns: `repeat(${totalTiles}, minmax(0, 1fr))` }}
+          >
+            {expedition.board.map((tile) => {
+              const slainByA = tile.defeatedBy === 'A';
+              const slainByB = tile.defeatedBy === 'B';
+              const isCur = tile.isCurrent;
+
+              let segCls = 'bg-slate-800/90 border-slate-700 text-gray-400 h-4';
+              if (isCur) {
+                segCls =
+                  'bg-amber-400 border-amber-100 text-slate-950 font-black ring-2 ring-amber-300 shadow-[0_0_10px_rgba(251,191,36,0.9)] h-5';
+              } else if (slainByA) {
+                segCls = 'bg-rose-500/85 border-rose-300 text-white font-bold h-4';
+              } else if (slainByB) {
+                segCls = 'bg-blue-500/85 border-blue-300 text-white font-bold h-4';
+              }
+
+              return (
+                <div
+                  key={tile.tileIndex}
+                  title={`Ô #${tile.tileIndex}: ${tile.icon} ${tile.name} (IQ ${tile.iqLevel}%)${
+                    tile.defeatedBy ? ` — Hạ bởi Phe ${tile.defeatedBy}` : ''
+                  }`}
+                  className={`rounded border text-[9px] font-orbitron flex items-center justify-center transition-all select-none ${segCls}`}
+                >
+                  {slainByA ? 'A' : slainByB ? 'B' : tile.tileIndex}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const isHostArenaActive = role === 'host' && HOST_ARENA_STAGES.includes(stage);
+
   return (
-    <div className="fixed inset-0 z-[120] bg-[#080d1a]/95 backdrop-blur-xl flex flex-col overflow-y-auto text-white">
-      {/* THANH TIÊU ĐỀ TRÊN CÙNG */}
-      <div className="w-full px-4 md:px-6 py-3 bg-black/60 border-b border-neonCyan/30 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500/30 to-cyan-500/30 border border-neonCyan/60 flex items-center justify-center font-orbitron font-black text-neonCyan">
+    <div className="fixed inset-0 z-[120] h-screen bg-[#080d1a]/95 backdrop-blur-xl flex flex-col overflow-hidden text-white">
+      {/* THANH TIÊU ĐỀ TRÊN CÙNG GỌN GÀNG */}
+      <div className="w-full px-4 md:px-5 py-2 bg-black/60 border-b border-neonCyan/30 flex items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-500/30 to-cyan-500/30 border border-neonCyan/60 flex items-center justify-center font-orbitron font-black text-xs text-neonCyan shrink-0">
             AI
           </div>
-          <div>
-            <h2 className="font-orbitron font-bold text-sm md:text-lg text-neonCyan tracking-wider uppercase">
-              EvoLife LAN · Săn 20 Quái Thú A.I Học Chiến Thuật
+          <div className="min-w-0">
+            <h2 className="font-orbitron font-bold text-xs md:text-sm text-neonCyan tracking-wider uppercase truncate">
+              EvoLife LAN · Săn 20 Quái Thú A.I
             </h2>
-            <p className="text-[11px] font-exo text-gray-400">
-              {role === 'player'
-                ? 'Trả lời nạp AP · Bầu Kỹ năng & Xúc xắc Gambling · Đua số sinh vật hạ gục'
-                : 'Chuẩn 20 câu hỏi · Markov + Q-Learning A.I khôn dần qua từng ô bàn cờ'}
-            </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <button
             onClick={toggleSoundMute}
-            className="px-3 py-1.5 rounded-xl bg-slate-900 border border-neonCyan/40 text-xs font-orbitron text-neonCyan hover:bg-neonCyan/15 transition-all"
+            className="px-2.5 py-1 rounded-lg bg-slate-900 border border-neonCyan/40 text-xs font-orbitron text-neonCyan hover:bg-neonCyan/15 transition-all"
           >
             {isMuted ? '🔇 Tắt tiếng' : '🔊 Âm thanh'}
           </button>
@@ -766,7 +801,7 @@ const LanKahootModal = ({
           {role === 'host' && !['setup', 'lobby', 'finished'].includes(stage) && (
             <button
               onClick={handleTogglePause}
-              className="px-3.5 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/60 text-amber-200 hover:bg-amber-500 hover:text-black font-orbitron text-xs font-bold transition-all"
+              className="px-3 py-1 rounded-lg bg-amber-500/20 border border-amber-400/60 text-amber-200 hover:bg-amber-500 hover:text-black font-orbitron text-xs font-bold transition-all"
             >
               {isPaused ? '▶ Tiếp tục' : '⏸ Tạm dừng'}
             </button>
@@ -775,7 +810,7 @@ const LanKahootModal = ({
           {role === 'player' && stage !== 'setup' && (
             <button
               onClick={handleLeaveRoom}
-              className="px-3.5 py-1.5 rounded-xl bg-rose-500/20 border border-rose-400/60 text-rose-200 hover:bg-rose-500 hover:text-white font-orbitron text-xs font-bold transition-all"
+              className="px-3 py-1 rounded-lg bg-rose-500/20 border border-rose-400/60 text-rose-200 hover:bg-rose-500 hover:text-white font-orbitron text-xs font-bold transition-all"
             >
               🚪 Rời phòng
             </button>
@@ -790,7 +825,7 @@ const LanKahootModal = ({
                 setErrorMsg('');
                 setInfoMsg('');
               }}
-              className="px-3 py-1.5 rounded-xl border border-gray-600 text-xs font-exo text-gray-300 hover:text-white"
+              className="px-2.5 py-1 rounded-lg border border-gray-600 text-xs font-exo text-gray-300 hover:text-white"
             >
               ← Đổi vai trò
             </button>
@@ -802,7 +837,7 @@ const LanKahootModal = ({
                 cleanupSocket();
                 onClose();
               }}
-              className="px-3.5 py-1.5 rounded-xl bg-red-500/20 border border-red-500/60 text-red-300 hover:bg-red-500 hover:text-white font-orbitron text-xs font-bold transition-all"
+              className="px-3 py-1 rounded-lg bg-red-500/20 border border-red-500/60 text-red-300 hover:bg-red-500 hover:text-white font-orbitron text-xs font-bold transition-all"
             >
               ✕ ĐÓNG
             </button>
@@ -811,23 +846,23 @@ const LanKahootModal = ({
       </div>
 
       {errorMsg && (
-        <div className="mx-auto mt-3 px-5 py-2.5 bg-red-500/20 border border-red-500 rounded-xl text-red-200 font-exo text-sm max-w-xl text-center">
+        <div className="mx-auto mt-1.5 px-4 py-1.5 bg-red-500/20 border border-red-500 rounded-xl text-red-200 font-exo text-xs max-w-xl text-center shrink-0">
           ⚠️ {errorMsg}
         </div>
       )}
       {infoMsg && !errorMsg && (
-        <div className="mx-auto mt-3 px-5 py-2 bg-emerald-500/20 border border-emerald-400/60 rounded-xl text-emerald-200 font-exo text-sm max-w-xl text-center">
+        <div className="mx-auto mt-1.5 px-4 py-1.5 bg-emerald-500/20 border border-emerald-400/60 rounded-xl text-emerald-200 font-exo text-xs max-w-xl text-center shrink-0">
           ✅ {infoMsg}
         </div>
       )}
 
-      {renderTwoTeamScoreboard()}
-      {renderMonopolyExpeditionStrip()}
+      {renderMergedThinTeamBar()}
+      {renderThinMonopolyProgressBar()}
 
       {/* LỚP PHỦ TẠM DỪNG TRẬN ĐẤU */}
       {isPaused && (
         <div className="fixed inset-0 z-[140] bg-black/75 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="max-w-md w-full bg-[#101829] border-2 border-amber-400 rounded-2xl p-8 text-center space-y-4 shadow-[0_0_35px_rgba(251,191,36,0.3)]">
+          <div className="max-w-md w-full bg-[#101829] border-2 border-amber-400 rounded-2xl p-7 text-center space-y-4 shadow-[0_0_35px_rgba(251,191,36,0.3)]">
             <div className="inline-block px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 font-orbitron text-xs font-bold">
               ⏸ TẠM DỪNG
             </div>
@@ -855,34 +890,34 @@ const LanKahootModal = ({
       {/* MÀN 0: CHỌN VAI TRÒ */}
       {/* =================================================================== */}
       {role === 'select' && (
-        <div className="flex-1 flex flex-col items-center justify-center p-6 gap-8">
+        <div className="flex-1 min-h-0 flex flex-col items-center justify-center p-4 gap-6">
           <div className="text-center max-w-2xl">
             <span className="px-3.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/50 font-orbitron text-xs text-amber-300 uppercase">
-              A.I Q-Learning + Markov · Bàn Cờ 20 Quái Thú · Xúc Xắc Gambling
+              Đấu Trường LAN 2 Đội · Bàn Cờ 20 Quái Thú · Xúc Xắc Định Mệnh
             </span>
-            <h3 className="font-orbitron font-black text-2xl md:text-4xl text-white mt-3 mb-2">
+            <h3 className="font-orbitron font-black text-2xl md:text-3xl text-white mt-3 mb-2">
               VIỄN CHINH SĂN QUÁI THÚ A.I MẠNG LAN
             </h3>
             <p className="font-exo text-gray-300 text-sm">
-              Hai đội <strong className="text-[#ff6b6b]">Phe A</strong> và <strong className="text-[#7aa2ff]">Phe B</strong> vượt qua <strong>20 câu hỏi</strong> trên bàn cờ 20 sinh vật A.I ngày càng thông minh, thử vận may với <strong>3 viên xúc xắc Gambling</strong> và tranh ngôi <strong>Đội hạ gục nhiều sinh vật nhất</strong>!
+              Hai đội <strong className="text-[#ff6b6b]">Phe A</strong> và <strong className="text-[#7aa2ff]">Phe B</strong> vượt qua 20 câu hỏi trên đường bàn cờ 20 sinh vật A.I và tranh ngôi <strong>Đội hạ gục nhiều sinh vật nhất</strong>.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 w-full max-w-3xl">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 w-full max-w-3xl">
             <button
               onClick={() => {
                 evolifeSfx.click();
                 setRole('host');
                 setStage('setup');
               }}
-              className="p-7 rounded-2xl bg-gradient-to-br from-neonCyan/15 to-blue-950/40 border-2 border-neonCyan/60 hover:border-neonCyan text-left transition-all hover:scale-[1.02] shadow-[0_0_25px_rgba(0,245,255,0.15)]"
+              className="p-6 rounded-2xl bg-gradient-to-br from-neonCyan/15 to-blue-950/40 border-2 border-neonCyan/60 hover:border-neonCyan text-left transition-all hover:scale-[1.01] shadow-[0_0_25px_rgba(0,245,255,0.15)]"
             >
-              <div className="text-4xl mb-3">🖥️</div>
-              <h4 className="font-orbitron font-bold text-xl text-neonCyan mb-2">
+              <div className="text-3xl mb-2">🖥️</div>
+              <h4 className="font-orbitron font-bold text-lg text-neonCyan mb-1.5">
                 TẠO PHÒNG CHỦ (HOST)
               </h4>
               <p className="font-exo text-sm text-gray-300 leading-relaxed">
-                Mở Sảnh chờ 2 Đội, phát mã PIN 6 số + QR Wi-Fi, chiếu Bàn cờ 20 Quái thú A.I, Bộ não A.I học chiêu trực tiếp và Đấu trường 3D.
+                Mở Sảnh chờ 2 Đội, phát mã PIN 6 số + QR Wi-Fi, chiếu Đấu trường bàn cờ 3D góc nhìn thứ ba và câu hỏi trực tiếp.
               </p>
             </button>
 
@@ -893,14 +928,14 @@ const LanKahootModal = ({
                 setJoinStep('pin');
                 setStage('setup');
               }}
-              className="p-7 rounded-2xl bg-gradient-to-br from-emerald-500/15 to-teal-950/40 border-2 border-emerald-400/60 hover:border-emerald-300 text-left transition-all hover:scale-[1.02] shadow-[0_0_25px_rgba(16,185,129,0.18)]"
+              className="p-6 rounded-2xl bg-gradient-to-br from-emerald-500/15 to-teal-950/40 border-2 border-emerald-400/60 hover:border-emerald-300 text-left transition-all hover:scale-[1.01] shadow-[0_0_25px_rgba(16,185,129,0.18)]"
             >
-              <div className="text-4xl mb-3">🔢</div>
-              <h4 className="font-orbitron font-bold text-xl text-emerald-300 mb-2">
+              <div className="text-3xl mb-2">🔢</div>
+              <h4 className="font-orbitron font-bold text-lg text-emerald-300 mb-1.5">
                 NHẬP MÃ PIN VÀO PHÒNG
               </h4>
               <p className="font-exo text-sm text-gray-300 leading-relaxed">
-                Nhập mã PIN 6 số → Chọn Biệt danh & Icon (🧬 🦖 🦕 🐙 🦋 🚀) → Chia Phe A / Phe B, trả lời nạp AP, xả Tuyệt kỹ hoặc Cược 3 xúc xắc Gambling!
+                Nhập mã PIN 6 số → Chọn Biệt danh & Avatar → Chia Phe A / Phe B, trả lời nạp AP, bầu chiêu hoặc cược 3 xúc xắc!
               </p>
             </button>
           </div>
@@ -908,27 +943,27 @@ const LanKahootModal = ({
       )}
 
       {/* =================================================================== */}
-      {/* NGƯỜI CHƠI: GIAO DIỆN MÃ PIN 6 SỐ & CHỌN ICON AVATAR CỦA BẠN A */}
+      {/* NGƯỜI CHƠI: GIAO DIỆN MÃ PIN 6 SỐ & CHỌN ICON AVATAR */}
       {/* =================================================================== */}
       {role === 'player' && stage === 'setup' && (
-        <div className="flex-1 flex items-center justify-center p-4">
+        <div className="flex-1 min-h-0 flex items-center justify-center p-4 overflow-y-auto">
           {joinStep === 'pin' ? (
-            <div className="w-full max-w-md bg-[#11192c] border border-emerald-400/45 rounded-3xl p-7 md:p-8 shadow-[0_20px_50px_rgba(0,0,0,0.6)] space-y-5">
+            <div className="w-full max-w-md bg-[#11192c] border border-emerald-400/45 rounded-3xl p-6 shadow-[0_20px_50px_rgba(0,0,0,0.6)] space-y-4">
               <div>
-                <span className="inline-block px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 font-exo font-bold text-xs mb-2">
+                <span className="inline-block px-3 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-exo font-bold text-xs mb-1.5">
                   🎮 Tham gia ngay không cần đăng nhập
                 </span>
-                <h3 className="font-orbitron font-black text-2xl text-white">
+                <h3 className="font-orbitron font-black text-xl text-white">
                   Vào phòng bằng mã PIN
                 </h3>
-                <p className="font-exo text-sm text-gray-400 mt-1">
+                <p className="font-exo text-xs text-gray-400 mt-0.5">
                   Nhập mã PIN 6 số đang hiển thị trên màn hình của chủ phòng.
                 </p>
               </div>
 
-              <form onSubmit={handleVerifyPinStep} className="space-y-4">
+              <form onSubmit={handleVerifyPinStep} className="space-y-3.5">
                 <div>
-                  <label className="block font-exo text-xs font-bold text-gray-300 uppercase mb-1.5">
+                  <label className="block font-exo text-xs font-bold text-gray-300 uppercase mb-1">
                     Mã PIN 6 chữ số
                   </label>
                   <input
@@ -942,32 +977,32 @@ const LanKahootModal = ({
                       evolifeSfx.pinKey();
                       setPin(e.target.value.replace(/\D/g, '').slice(0, 6));
                     }}
-                    className="w-full bg-[#090e1a] border-2 border-emerald-400/60 focus:border-emerald-300 rounded-2xl py-4 px-4 text-center font-orbitron font-black text-3xl tracking-[0.28em] text-white tabular-nums outline-none shadow-inner"
+                    className="w-full bg-[#090e1a] border-2 border-emerald-400/60 focus:border-emerald-300 rounded-2xl py-3 px-4 text-center font-orbitron font-black text-3xl tracking-[0.28em] text-white tabular-nums outline-none shadow-inner"
                   />
                 </div>
                 <button
                   type="submit"
-                  className="w-full py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-orbitron font-extrabold text-base transition-all shadow-[0_0_20px_rgba(16,185,129,0.45)]"
+                  className="w-full py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-orbitron font-extrabold text-sm transition-all shadow-[0_0_20px_rgba(16,185,129,0.45)]"
                 >
                   Tiếp tục →
                 </button>
               </form>
 
-              <div className="pt-4 border-t border-slate-800 space-y-2.5 text-sm font-exo text-gray-300">
-                <div className="flex items-center gap-3">
-                  <span className="w-6 h-6 rounded-full bg-emerald-500/25 text-emerald-300 font-orbitron font-bold text-xs flex items-center justify-center">
+              <div className="pt-3 border-t border-slate-800 space-y-2 text-xs font-exo text-gray-300">
+                <div className="flex items-center gap-2.5">
+                  <span className="w-5 h-5 rounded-full bg-emerald-500/25 text-emerald-300 font-orbitron font-bold text-[10px] flex items-center justify-center">
                     1
                   </span>
                   <span>Nhập đúng mã PIN gồm 6 chữ số</span>
                 </div>
-                <div className="flex items-center gap-3">
-                  <span className="w-6 h-6 rounded-full bg-emerald-500/25 text-emerald-300 font-orbitron font-bold text-xs flex items-center justify-center">
+                <div className="flex items-center gap-2.5">
+                  <span className="w-5 h-5 rounded-full bg-emerald-500/25 text-emerald-300 font-orbitron font-bold text-[10px] flex items-center justify-center">
                     2
                   </span>
                   <span>Chọn biệt danh & icon người dùng yêu thích</span>
                 </div>
-                <div className="flex items-center gap-3">
-                  <span className="w-6 h-6 rounded-full bg-emerald-500/25 text-emerald-300 font-orbitron font-bold text-xs flex items-center justify-center">
+                <div className="flex items-center gap-2.5">
+                  <span className="w-5 h-5 rounded-full bg-emerald-500/25 text-emerald-300 font-orbitron font-bold text-[10px] flex items-center justify-center">
                     3
                   </span>
                   <span>Chọn Phe A / Phe B trong sảnh chờ và săn 20 Quái thú A.I</span>
@@ -975,9 +1010,9 @@ const LanKahootModal = ({
               </div>
             </div>
           ) : (
-            <div className="w-full max-w-md bg-[#11192c] border border-neonCyan/45 rounded-3xl p-7 md:p-8 shadow-[0_20px_50px_rgba(0,0,0,0.6)] space-y-5">
+            <div className="w-full max-w-md bg-[#11192c] border border-neonCyan/45 rounded-3xl p-6 shadow-[0_20px_50px_rgba(0,0,0,0.6)] space-y-4">
               <div className="flex items-center justify-between">
-                <span className="px-3 py-1 rounded-full bg-neonCyan/15 text-neonCyan font-orbitron text-xs font-bold">
+                <span className="px-3 py-0.5 rounded-full bg-neonCyan/15 text-neonCyan font-orbitron text-xs font-bold">
                   Bước 2 / 2 · Hồ sơ người chơi
                 </span>
                 <button
@@ -990,19 +1025,19 @@ const LanKahootModal = ({
               </div>
 
               <div>
-                <h3 className="font-orbitron font-black text-2xl text-white">
+                <h3 className="font-orbitron font-black text-xl text-white">
                   Chọn biệt danh và avatar
                 </h3>
                 {verifiedRoomInfo && (
-                  <p className="font-exo text-sm text-emerald-300 mt-1">
+                  <p className="font-exo text-xs text-emerald-300 mt-0.5">
                     Phòng: <strong>{verifiedRoomInfo.roomTitle}</strong> · PIN <strong>{verifiedRoomInfo.pin}</strong>
                   </p>
                 )}
               </div>
 
-              <form onSubmit={handleJoinRoomSubmit} className="space-y-5">
+              <form onSubmit={handleJoinRoomSubmit} className="space-y-4">
                 <div>
-                  <label className="block font-exo text-xs font-bold text-gray-300 uppercase mb-1.5">
+                  <label className="block font-exo text-xs font-bold text-gray-300 uppercase mb-1">
                     Biệt danh hiển thị trong đội
                   </label>
                   <input
@@ -1012,15 +1047,15 @@ const LanKahootModal = ({
                     value={nickname}
                     onChange={(e) => setNickname(e.target.value)}
                     autoFocus
-                    className="w-full bg-[#090e1a] border-2 border-slate-700 focus:border-neonCyan rounded-2xl px-4 py-3 font-exo font-bold text-base text-white outline-none"
+                    className="w-full bg-[#090e1a] border-2 border-slate-700 focus:border-neonCyan rounded-2xl px-4 py-2.5 font-exo font-bold text-sm text-white outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-exo text-xs font-bold text-gray-300 uppercase mb-2">
+                  <label className="block font-exo text-xs font-bold text-gray-300 uppercase mb-1.5">
                     Chọn Icon người dùng (Avatar)
                   </label>
-                  <div className="grid grid-cols-4 gap-2.5">
+                  <div className="grid grid-cols-4 gap-2">
                     {avatars.map((icon) => {
                       const active = selectedAvatar === icon;
                       return (
@@ -1031,7 +1066,7 @@ const LanKahootModal = ({
                             evolifeSfx.click();
                             setSelectedAvatar(icon);
                           }}
-                          className={`py-3 rounded-2xl text-2xl border-2 transition-all ${
+                          className={`py-2.5 rounded-2xl text-2xl border-2 transition-all ${
                             active
                               ? 'bg-emerald-500/25 border-emerald-400 scale-105 shadow-[0_0_15px_rgba(16,185,129,0.45)]'
                               : 'bg-[#090e1a] border-slate-700 hover:border-slate-500'
@@ -1046,7 +1081,7 @@ const LanKahootModal = ({
 
                 <button
                   type="submit"
-                  className="w-full py-3.5 rounded-2xl bg-neonCyan hover:bg-white text-slate-950 font-orbitron font-extrabold text-base transition-all shadow-[0_0_20px_rgba(0,245,255,0.4)]"
+                  className="w-full py-3 rounded-2xl bg-neonCyan hover:bg-white text-slate-950 font-orbitron font-extrabold text-sm transition-all shadow-[0_0_20px_rgba(0,245,255,0.4)]"
                 >
                   Vào Sảnh Chờ 2 Đội 🚀
                 </button>
@@ -1057,12 +1092,12 @@ const LanKahootModal = ({
       )}
 
       {/* =================================================================== */}
-      {/* HOST BƯỚC 1: THIẾT LẬP PHÒNG (MẶC ĐỊNH CHUẨN 1 TRẬN 20 CÂU HỎI!) */}
+      {/* HOST BƯỚC 1: THIẾT LẬP PHÒNG */}
       {/* =================================================================== */}
       {role === 'host' && stage === 'setup' && (
-        <div className="flex-1 flex items-center justify-center p-4 md:p-8">
-          <div className="w-full max-w-xl bg-[#101829] border border-neonCyan/45 rounded-3xl p-6 md:p-8 space-y-5 shadow-[0_0_35px_rgba(0,245,255,0.15)]">
-            <h3 className="font-orbitron font-bold text-xl text-neonCyan uppercase">
+        <div className="flex-1 min-h-0 flex items-center justify-center p-4">
+          <div className="w-full max-w-xl bg-[#101829] border border-neonCyan/45 rounded-3xl p-6 space-y-4 shadow-[0_0_35px_rgba(0,245,255,0.15)]">
+            <h3 className="font-orbitron font-bold text-lg text-neonCyan uppercase">
               ⚙️ Thiết Lập Hành Trình Săn 20 Quái Thú A.I
             </h3>
 
@@ -1072,37 +1107,38 @@ const LanKahootModal = ({
                 type="text"
                 value={roomTitle}
                 onChange={(e) => setRoomTitle(e.target.value)}
-                className="w-full bg-[#090e1a] border border-gray-700 focus:border-neonCyan rounded-xl px-4 py-2.5 font-exo text-sm outline-none"
+                className="w-full bg-[#090e1a] border border-gray-700 focus:border-neonCyan rounded-xl px-3.5 py-2 font-exo text-sm outline-none"
               />
             </div>
 
             <div>
               <label className="block font-exo text-xs text-gray-400 uppercase mb-1">
-                Bộ câu hỏi từ Ngân hàng 1.081+ câu EvoLife Explorer
+                Chủ đề câu hỏi EvoLife Explorer
               </label>
               <select
                 value={topic}
                 onChange={(e) => setTopic(e.target.value)}
-                className="w-full bg-[#090e1a] border border-gray-700 focus:border-neonCyan rounded-xl px-4 py-2.5 font-exo text-sm outline-none"
+                className="w-full bg-[#090e1a] border border-gray-700 focus:border-neonCyan rounded-xl px-3.5 py-2 font-exo text-sm outline-none"
               >
-                <option value="all">🌟 Toàn bộ Thế giới Cổ sinh & Vũ trụ (1.081 câu)</option>
-                <option value="mesozoic">🦖 Chuyên đề Khủng long Đại Trung Sinh (190 câu)</option>
+                <option value="all">🌟 Toàn bộ Thế giới Cổ sinh & Vũ trụ</option>
+                <option value="mesozoic">🦖 Chuyên đề Khủng long Đại Trung Sinh</option>
                 <option value="paleozoic">🦂 Đại Cổ Sinh: Sinh vật Biển cổ & Rừng Than Đá</option>
                 <option value="cenozoic">🦣 Đại Tân Sinh & Kỷ Băng Hà (Voi Ma Mút, Hổ Răng Kiếm)</option>
-                <option value="cosmos">🪐 Thiên văn, Các Hành tinh & Hố đen (120 câu)</option>
-                <option value="neutral">🧠 Kho câu hỏi Neutral Tiến hóa & Địa chất (151 câu)</option>
+                <option value="cosmos">🪐 Thiên văn, Các Hành tinh & Hố đen</option>
+                <option value="neutral">🧠 Tiến hóa & Địa chất tổng hợp</option>
               </select>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 gap-3.5">
               <div>
                 <label className="block font-exo text-xs text-gray-400 uppercase mb-1">Quy mô trận đấu</label>
                 <select
                   value={questionCount}
                   onChange={(e) => setQuestionCount(Number(e.target.value))}
-                  className="w-full bg-[#090e1a] border border-amber-400/60 focus:border-neonCyan rounded-xl px-4 py-2.5 font-exo text-sm outline-none"
+                  className="w-full bg-[#090e1a] border border-amber-400/60 focus:border-neonCyan rounded-xl px-3.5 py-2 font-exo text-sm outline-none"
                 >
-                  <option value={20}>20 câu hỏi (Chuẩn 20 Ô Bàn Cờ A.I)</option>
+                  <option value={20}>20 câu hỏi (Chuẩn 20 Ô Bàn Cờ)</option>
+                  <option value={30}>30 câu hỏi (Săn tới Đại Trùm Ô 20)</option>
                   <option value={15}>15 câu hỏi (Hành trình rút gọn)</option>
                   <option value={10}>10 câu hỏi (Demo nhanh trên lớp)</option>
                 </select>
@@ -1112,7 +1148,7 @@ const LanKahootModal = ({
                 <select
                   value={timeLimitSec}
                   onChange={(e) => setTimeLimitSec(Number(e.target.value))}
-                  className="w-full bg-[#090e1a] border border-gray-700 focus:border-neonCyan rounded-xl px-4 py-2.5 font-exo text-sm outline-none"
+                  className="w-full bg-[#090e1a] border border-gray-700 focus:border-neonCyan rounded-xl px-3.5 py-2 font-exo text-sm outline-none"
                 >
                   <option value={12}>12 giây (Kịch tính)</option>
                   <option value={15}>15 giây (Tiêu chuẩn)</option>
@@ -1121,13 +1157,13 @@ const LanKahootModal = ({
               </div>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-purple-950/30 border border-purple-400/35 text-xs font-exo text-purple-200 leading-relaxed">
-              🧠 <strong>Cơ chế A.I Học Chiến Thuật:</strong> 3 sinh vật đầu tiên đóng vai <em>Phép thử thăm dò</em> thói quen của 2 đội. Càng về các ô sau, Quái thú A.I càng khôn (Markov + Q-Learning): biết bật Khiên trước chiêu Special và rình lúc người chơi yếu nhất để tung Tuyệt kỹ!
+            <div className="p-3 rounded-2xl bg-purple-950/30 border border-purple-400/35 text-xs font-exo text-purple-200 leading-relaxed">
+              🧠 <strong>Cơ chế A.I Học Chiến Thuật:</strong> 3 ô đầu thăm dò thói quen của 2 đội; càng về các ô sau Quái thú A.I càng khôn, biết bật Khiên đón lõng Special và phản kích lúc đội yếu máu.
             </div>
 
             <button
               onClick={handleCreateRoom}
-              className="w-full py-3.5 bg-neonCyan text-slate-950 font-orbitron font-extrabold rounded-xl hover:bg-white transition-all shadow-[0_0_20px_rgba(0,245,255,0.4)]"
+              className="w-full py-3 bg-neonCyan text-slate-950 font-orbitron font-extrabold rounded-xl hover:bg-white transition-all shadow-[0_0_20px_rgba(0,245,255,0.4)]"
             >
               🚀 MỞ SẢNH CHỜ 2 PHE & PHÁT MÃ PIN
             </button>
@@ -1136,44 +1172,44 @@ const LanKahootModal = ({
       )}
 
       {/* =================================================================== */}
-      {/* SẢNH CHỜ 2 ĐỘI (PHE A vs PHE B) — KẾ THỪA GIAO DIỆN BẠN A */}
+      {/* SẢNH CHỜ 2 ĐỘI — DANH SÁCH NGƯỜI CHƠI CUỘN TRONG KHUNG RIÊNG (30+ BOT) */}
       {/* =================================================================== */}
       {stage === 'lobby' && (
-        <div className="flex-1 w-full max-w-5xl mx-auto p-4 md:p-6 space-y-5">
-          <div className="bg-[#11192c] border border-slate-700/90 rounded-3xl p-5 md:p-6 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 shadow-xl">
-            <div className="space-y-2 flex-1">
-              <span className="text-[11px] font-orbitron text-emerald-300 uppercase tracking-widest">
+        <div className="flex-1 min-h-0 w-full max-w-6xl mx-auto px-4 py-3 flex flex-col gap-3">
+          <div className="bg-[#11192c] border border-slate-700/90 rounded-2xl p-4 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 shadow-xl shrink-0">
+            <div className="space-y-1.5 flex-1 min-w-0">
+              <span className="text-[10px] font-orbitron text-emerald-300 uppercase tracking-widest">
                 SẢNH CHỜ VIỄN CHINH 20 QUÁI THÚ A.I · {questionCount} CÂU HỎI
               </span>
-              <h3 className="font-orbitron font-black text-2xl md:text-3xl text-white">
+              <h3 className="font-orbitron font-black text-xl md:text-2xl text-white truncate">
                 {roomTitle}
               </h3>
 
-              <div className="flex flex-wrap items-center gap-3 pt-1">
-                <span className="px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-xs font-exo text-emerald-200">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-xs font-exo text-emerald-200">
                   {canHostStart
-                    ? '✅ Cả 2 phe đã đủ quân số — Sẵn sàng xuất phát trên Bàn cờ 20 Quái thú!'
-                    : '⏳ Đang chờ người chơi — Mỗi phe (Phe A & Phe B) cần ít nhất 1 người'}
+                    ? '✅ Cả 2 phe đã đủ quân số — Sẵn sàng xuất phát!'
+                    : '⏳ Đang chờ người chơi — Mỗi phe cần ít nhất 1 người'}
                 </span>
                 {role === 'player' && (
-                  <span className="px-3 py-1 rounded-full bg-slate-800 border border-slate-600 text-xs font-exo text-white">
-                    Hồ sơ của bạn: <strong>{selectedAvatar} {nickname}</strong> ({myTeam === 'A' ? '🔴 Phe A' : '🔵 Phe B'})
+                  <span className="px-2.5 py-0.5 rounded-full bg-slate-800 border border-slate-600 text-xs font-exo text-white">
+                    Bạn: <strong>{selectedAvatar} {nickname}</strong> ({myTeam === 'A' ? '🔴 Phe A' : '🔵 Phe B'})
                   </span>
                 )}
               </div>
 
               {role === 'host' && joinUrl && (
-                <div className="pt-2 space-y-2">
-                  <div className="text-xs font-mono text-neonCyan bg-[#090e1a] border border-neonCyan/30 rounded-xl px-3 py-2 inline-block break-all">
+                <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                  <div className="text-xs font-mono text-neonCyan bg-[#090e1a] border border-neonCyan/30 rounded-lg px-2.5 py-1 break-all">
                     🔗 {joinUrl}
                   </div>
                   {interfaces.length > 1 && (
-                    <div className="flex items-center gap-2 text-xs font-exo text-gray-400">
-                      <span>Card mạng LAN:</span>
+                    <div className="flex items-center gap-1.5 text-xs font-exo text-gray-400">
+                      <span>LAN:</span>
                       <select
                         value={selectedIp}
                         onChange={(e) => handleSwitchLanIp(e.target.value)}
-                        className="bg-[#090e1a] border border-gray-700 rounded px-2 py-1 text-white"
+                        className="bg-[#090e1a] border border-gray-700 rounded px-2 py-0.5 text-white"
                       >
                         {interfaces.map((iface) => (
                           <option key={iface.address} value={iface.address}>
@@ -1187,26 +1223,25 @@ const LanKahootModal = ({
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-4 self-stretch lg:self-auto justify-between">
-              <div className="bg-[#090e1a] border-2 border-emerald-400/50 rounded-2xl px-5 py-3 text-center">
+            <div className="flex items-center gap-3 shrink-0">
+              <div className="bg-[#090e1a] border-2 border-emerald-400/50 rounded-2xl px-4 py-2 text-center">
                 <span className="block text-[10px] font-orbitron text-gray-400 uppercase tracking-widest">
                   MÃ PHÒNG (PIN)
                 </span>
-                <strong className="font-orbitron font-black text-3xl md:text-4xl tracking-[0.2em] text-emerald-300 tabular-nums">
+                <strong className="font-orbitron font-black text-3xl tracking-[0.2em] text-emerald-300 tabular-nums">
                   {pin}
                 </strong>
               </div>
 
               {role === 'host' && qrDataUrl && (
-                <div className="bg-[#090e1a] p-2.5 rounded-2xl border border-neonCyan/35 text-center">
-                  <img src={qrDataUrl} alt="QR LAN" className="w-24 h-24 rounded-lg mx-auto" />
-                  <span className="block text-[10px] font-exo text-neonCyan mt-1">Quét QR vào nhanh</span>
+                <div className="bg-[#090e1a] p-1.5 rounded-2xl border border-neonCyan/35 text-center">
+                  <img src={qrDataUrl} alt="QR LAN" className="w-20 h-20 rounded-lg mx-auto" />
                 </div>
               )}
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-[#11192c]/80 border border-slate-800 rounded-2xl px-5 py-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-[#11192c]/80 border border-slate-800 rounded-xl px-4 py-2.5 shrink-0">
             {role === 'player' ? (
               <>
                 <button
@@ -1217,31 +1252,31 @@ const LanKahootModal = ({
                     setEditAvatar(selectedAvatar);
                     setIsEditProfileOpen((v) => !v);
                   }}
-                  className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-exo font-bold text-sm text-white transition-all"
+                  className="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-exo font-bold text-xs text-white transition-all"
                 >
                   ✏️ Đổi biệt danh / avatar
                 </button>
                 <span className="text-xs font-exo text-gray-400">
-                  Hai phe cùng hợp kích 20 Quái thú A.I — Đội nào kết liễu được nhiều sinh vật hơn sẽ vô địch!
+                  Hai phe cùng hợp kích 20 Quái thú A.I — Đội kết liễu nhiều sinh vật hơn sẽ vô địch!
                 </span>
               </>
             ) : (
               <>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-exo text-gray-400 mr-1">Hỗ trợ demo thiếu người:</span>
+                  <span className="text-xs font-exo text-gray-400">Thêm đồng đội máy:</span>
                   <button
                     type="button"
                     onClick={() => handleAddBot('A')}
-                    className="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/30 border border-rose-400/40 text-xs font-exo font-bold text-rose-200"
+                    className="px-3 py-1 rounded-xl bg-rose-500/15 hover:bg-rose-500/30 border border-rose-400/40 text-xs font-exo font-bold text-rose-200"
                   >
-                    + 🤖 Thêm đồng đội máy Phe A
+                    + 🤖 Bot Phe A
                   </button>
                   <button
                     type="button"
                     onClick={() => handleAddBot('B')}
-                    className="px-3 py-1.5 rounded-xl bg-blue-500/15 hover:bg-blue-500/30 border border-blue-400/40 text-xs font-exo font-bold text-blue-200"
+                    className="px-3 py-1 rounded-xl bg-blue-500/15 hover:bg-blue-500/30 border border-blue-400/40 text-xs font-exo font-bold text-blue-200"
                   >
-                    + 🤖 Thêm đồng đội máy Phe B
+                    + 🤖 Bot Phe B
                   </button>
                 </div>
 
@@ -1249,7 +1284,7 @@ const LanKahootModal = ({
                   type="button"
                   onClick={handleStartGame}
                   disabled={!canHostStart}
-                  className={`px-7 py-2.5 rounded-xl font-orbitron font-extrabold text-sm transition-all ${
+                  className={`px-6 py-2 rounded-xl font-orbitron font-extrabold text-xs md:text-sm transition-all ${
                     canHostStart
                       ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-[0_0_20px_rgba(16,185,129,0.5)] cursor-pointer'
                       : 'bg-slate-800 text-slate-500 cursor-not-allowed'
@@ -1264,10 +1299,10 @@ const LanKahootModal = ({
           {role === 'player' && isEditProfileOpen && (
             <form
               onSubmit={handleSaveEditedProfile}
-              className="bg-[#131d33] border-2 border-neonCyan/50 rounded-2xl p-5 space-y-4 animate-fade-in-up"
+              className="bg-[#131d33] border-2 border-neonCyan/50 rounded-2xl p-3.5 space-y-2.5 shrink-0"
             >
               <div className="flex items-center justify-between">
-                <h4 className="font-orbitron font-bold text-sm text-neonCyan uppercase">
+                <h4 className="font-orbitron font-bold text-xs text-neonCyan uppercase">
                   Đổi biệt danh và icon người dùng
                 </h4>
                 <button
@@ -1278,22 +1313,22 @@ const LanKahootModal = ({
                   ✕ Đóng
                 </button>
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-center">
                 <input
                   type="text"
                   maxLength={24}
                   value={editNickname}
                   onChange={(e) => setEditNickname(e.target.value)}
                   placeholder="Nhập biệt danh mới..."
-                  className="w-full bg-[#090e1a] border border-slate-600 focus:border-neonCyan rounded-xl px-4 py-2.5 font-exo font-bold text-white outline-none"
+                  className="w-full bg-[#090e1a] border border-slate-600 focus:border-neonCyan rounded-xl px-3 py-2 font-exo font-bold text-sm text-white outline-none"
                 />
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-1.5">
                   {avatars.map((icon) => (
                     <button
                       key={icon}
                       type="button"
                       onClick={() => setEditAvatar(icon)}
-                      className={`w-11 h-11 rounded-xl text-xl border-2 transition-all ${
+                      className={`w-9 h-9 rounded-xl text-lg border-2 transition-all ${
                         editAvatar === icon
                           ? 'bg-emerald-500/25 border-emerald-400 scale-105'
                           : 'bg-[#090e1a] border-slate-700'
@@ -1306,15 +1341,15 @@ const LanKahootModal = ({
               </div>
               <button
                 type="submit"
-                className="px-6 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-orbitron font-bold text-xs"
+                className="px-5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-orbitron font-bold text-xs"
               >
                 💾 Lưu thay đổi
               </button>
             </form>
           )}
 
-          {/* HAI CỘT PHÂN ĐỘI PHE A & PHE B */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {/* HAI CỘT PHÂN ĐỘI PHE A & PHE B — CUỘN ĐỘC LẬP BÊN TRONG KHI ĐÔNG NGƯỜI (30+ BOT) */}
+          <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-2 gap-4">
             {[
               { key: 'A', title: 'Phe A', list: teamAPlayers, topBorder: 'border-t-[#ff6b6b]', accentText: 'text-[#ff6b6b]', btnCls: 'border-[#ff6b6b]/60 hover:bg-[#ff6b6b]/20 text-rose-200' },
               { key: 'B', title: 'Phe B', list: teamBPlayers, topBorder: 'border-t-[#5271ff]', accentText: 'text-[#7aa2ff]', btnCls: 'border-[#5271ff]/60 hover:bg-[#5271ff]/20 text-blue-200' }
@@ -1323,64 +1358,62 @@ const LanKahootModal = ({
               return (
                 <article
                   key={teamCol.key}
-                  className={`bg-[#11192c] rounded-3xl border border-slate-800 border-t-4 ${teamCol.topBorder} p-5 flex flex-col justify-between min-h-[260px] shadow-lg`}
+                  className={`h-full min-h-0 bg-[#11192c] rounded-2xl border border-slate-800 border-t-4 ${teamCol.topBorder} p-4 flex flex-col shadow-lg`}
                 >
-                  <div>
-                    <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-800">
-                      <h4 className={`font-orbitron font-black text-xl ${teamCol.accentText}`}>
-                        {teamCol.key === 'A' ? '🔴 Phe A' : '🔵 Phe B'}
-                      </h4>
-                      <span className="px-3 py-1 rounded-full bg-slate-800 font-exo font-bold text-xs text-gray-300">
-                        {teamCol.list.length} người
-                      </span>
-                    </div>
-
-                    {teamCol.list.length === 0 ? (
-                      <p className="text-center font-exo text-sm text-gray-500 py-10">
-                        Chưa có thành viên nào trong {teamCol.title}
-                      </p>
-                    ) : (
-                      <ul className="space-y-2.5">
-                        {teamCol.list.map((p) => (
-                          <li
-                            key={p.id}
-                            className={`flex items-center justify-between px-3.5 py-2.5 rounded-2xl bg-[#090e1a] border ${
-                              p.id === myPlayerId ? 'border-emerald-400/70' : 'border-slate-800'
-                            }`}
-                          >
-                            <div className="flex items-center gap-3">
-                              <span className="w-9 h-9 rounded-xl bg-slate-800 flex items-center justify-center text-xl">
-                                {p.avatar || '🧬'}
-                              </span>
-                              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
-                              <span className="font-exo font-bold text-sm text-white">
-                                {p.nickname}
-                                {p.id === myPlayerId && (
-                                  <em className="ml-2 not-italic text-xs text-emerald-300">(Bạn)</em>
-                                )}
-                              </span>
-                            </div>
-                            {role === 'host' && (
-                              <button
-                                type="button"
-                                onClick={() => handleRemovePlayer(p.id)}
-                                className="text-xs text-gray-500 hover:text-rose-400 px-2"
-                              >
-                                ✕
-                              </button>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
+                  <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-slate-800 shrink-0">
+                    <h4 className={`font-orbitron font-black text-lg ${teamCol.accentText}`}>
+                      {teamCol.key === 'A' ? '🔴 Phe A' : '🔵 Phe B'}
+                    </h4>
+                    <span className="px-2.5 py-0.5 rounded-full bg-slate-800 font-exo font-bold text-xs text-gray-300">
+                      {teamCol.list.length} người
+                    </span>
                   </div>
+
+                  {teamCol.list.length === 0 ? (
+                    <div className="flex-1 min-h-0 flex items-center justify-center font-exo text-sm text-gray-500">
+                      Chưa có thành viên nào trong {teamCol.title}
+                    </div>
+                  ) : (
+                    <ul className="flex-1 min-h-0 overflow-y-auto pr-1.5 space-y-2">
+                      {teamCol.list.map((p) => (
+                        <li
+                          key={p.id}
+                          className={`flex items-center justify-between px-3 py-2 rounded-xl bg-[#090e1a] border ${
+                            p.id === myPlayerId ? 'border-emerald-400/70' : 'border-slate-800'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span className="w-8 h-8 rounded-lg bg-slate-800 flex items-center justify-center text-lg shrink-0">
+                              {p.avatar || '🧬'}
+                            </span>
+                            <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399] shrink-0" />
+                            <span className="font-exo font-bold text-sm text-white truncate">
+                              {p.nickname}
+                              {p.id === myPlayerId && (
+                                <em className="ml-1.5 not-italic text-xs text-emerald-300">(Bạn)</em>
+                              )}
+                            </span>
+                          </div>
+                          {role === 'host' && (
+                            <button
+                              type="button"
+                              onClick={() => handleRemovePlayer(p.id)}
+                              className="text-xs text-gray-500 hover:text-rose-400 px-2 shrink-0"
+                            >
+                              ✕
+                            </button>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
 
                   {role === 'player' && (
                     <button
                       type="button"
                       disabled={isMyCurrentTeam}
                       onClick={() => handleSwitchTeam(teamCol.key)}
-                      className={`mt-5 w-full py-2.5 rounded-xl border font-orbitron font-bold text-xs transition-all ${
+                      className={`mt-3 w-full py-2 rounded-xl border font-orbitron font-bold text-xs transition-all shrink-0 ${
                         isMyCurrentTeam
                           ? 'bg-slate-800/50 border-slate-700 text-gray-500 cursor-default'
                           : teamCol.btnCls
@@ -1397,29 +1430,29 @@ const LanKahootModal = ({
       )}
 
       {/* =================================================================== */}
-      {/* PHA 1: BÌNH CHỌN CHIẾN THẦN ĐỒNG HÀNH TRÊN BÀN CỜ */}
+      {/* PHA 1 (CHƯA VÀO SÂN 3D): BÌNH CHỌN 8 CHIẾN THẦN */}
       {/* =================================================================== */}
-      {(stage === 'creature_vote' || stage === 'creature_result') && (
-        <div className="flex-1 w-full max-w-5xl mx-auto p-4 md:p-6 space-y-5">
-          <div className="bg-[#11192c] border border-neonCyan/40 rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      {(stage === 'creature_vote' || (role === 'player' && stage === 'creature_result')) && (
+        <div className="flex-1 min-h-0 w-full max-w-6xl mx-auto px-4 py-2.5 flex flex-col gap-2.5">
+          <div className="bg-[#11192c] border border-neonCyan/40 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0">
             <div>
-              <span className="text-xs font-orbitron text-neonCyan uppercase">
+              <span className="text-xs font-orbitron text-neonCyan uppercase font-bold">
                 {stage === 'creature_vote'
                   ? '🦖 PHA 1: CHỌN CHIẾN THẦN ĐỒNG HÀNH SĂN 20 QUÁI THÚ A.I'
                   : '⚔️ HAI CHIẾN THẦN ĐÃ SẴN SÀNG XUẤT PHÁT TẠI Ô #1!'}
               </span>
-              <p className="font-exo text-xs text-gray-300 mt-0.5">
+              <p className="font-exo text-xs text-gray-300">
                 Phe A đã bầu: <strong>{creatureVoteProg.summary.teamA?.voted || 0}/{creatureVoteProg.summary.teamA?.total || 0}</strong> ·{' '}
                 Phe B đã bầu: <strong>{creatureVoteProg.summary.teamB?.voted || 0}/{creatureVoteProg.summary.teamB?.total || 0}</strong>
               </p>
             </div>
 
             <div className="flex items-center gap-3">
-              <span className="font-orbitron font-black text-2xl text-amber-300">⏳ {timeLeft}s</span>
+              <span className="font-orbitron font-black text-xl text-amber-300">⏳ {timeLeft}s</span>
               {role === 'host' && (
                 <button
                   onClick={handleHostNextStep}
-                  className="px-4 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-orbitron text-xs"
+                  className="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-orbitron text-xs"
                 >
                   Chốt ngay ⏭
                 </button>
@@ -1428,123 +1461,205 @@ const LanKahootModal = ({
           </div>
 
           {stage === 'creature_result' ? (
-            <div className="space-y-4 animate-fade-in-up">
-              {role === 'host' && (
-                <Suspense fallback={<div className="h-64 rounded-2xl bg-slate-900 animate-pulse" />}>
-                  <LanBattleArena3D
-                    creatureA={arenaCreatureA}
-                    creatureB={arenaCreatureB}
-                    currentBoss={activeBoss}
-                  />
-                </Suspense>
-              )}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="flex-1 min-h-0 flex items-center justify-center">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 w-full max-w-3xl">
                 {[
                   { key: 'A', data: selectedCreaturesPair.A, label: '🔴 CHIẾN THẦN PHE A', border: 'border-[#ff6b6b]' },
                   { key: 'B', data: selectedCreaturesPair.B, label: '🔵 CHIẾN THẦN PHE B', border: 'border-[#5271ff]' }
                 ].map((side) => (
-                  <div key={side.key} className={`bg-[#11192c] border-2 ${side.border} rounded-2xl p-5 text-center space-y-2`}>
+                  <div key={side.key} className={`bg-[#11192c] border-2 ${side.border} rounded-2xl p-5 text-center space-y-1.5`}>
                     <span className="text-xs font-orbitron text-gray-400">{side.label}</span>
-                    <div className="text-5xl">{side.data?.bieuTuong || '🦖'}</div>
-                    <h4 className="font-orbitron font-black text-xl text-white">{side.data?.tenDaiDien}</h4>
+                    <div className="text-4xl">{side.data?.bieuTuong || '🦖'}</div>
+                    <h4 className="font-orbitron font-black text-lg text-white">{side.data?.tenDaiDien}</h4>
                     <p className="text-xs font-exo text-neonCyan">{side.data?.roleTag}</p>
                   </div>
                 ))}
               </div>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-              {creaturesCatalog.map((c) => {
-                const isSelected = creatureVoteProg.myVote === c.maDaiDien;
-                const teamVotes = creatureVoteProg.myTeamTally?.[c.maDaiDien] || 0;
-                const specialSkill = c.skills?.find((s) => s.isSpecial);
+            <div className="flex-1 min-h-0 overflow-y-auto pr-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                {creaturesCatalog.map((c) => {
+                  const isSelected = creatureVoteProg.myVote === c.maDaiDien;
+                  const teamVotes = creatureVoteProg.myTeamTally?.[c.maDaiDien] || 0;
+                  const specialSkill = c.skills?.find((s) => s.isSpecial);
 
-                return (
-                  <div
-                    key={c.maDaiDien}
-                    onClick={() => role === 'player' && handleVoteCreature(c.maDaiDien)}
-                    className={`rounded-2xl p-4 bg-[#11192c] border-2 transition-all flex flex-col justify-between ${
-                      role === 'player' ? 'cursor-pointer hover:scale-[1.02]' : ''
-                    } ${
-                      isSelected
-                        ? 'border-emerald-400 bg-emerald-950/25 shadow-[0_0_20px_rgba(16,185,129,0.35)]'
-                        : 'border-slate-800 hover:border-neonCyan/50'
-                    }`}
-                  >
-                    <div>
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-3xl">{c.bieuTuong}</span>
-                        {teamVotes > 0 && (
-                          <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-orbitron text-[10px] font-bold">
-                            {teamVotes} phiếu
-                          </span>
+                  return (
+                    <div
+                      key={c.maDaiDien}
+                      onClick={() => role === 'player' && handleVoteCreature(c.maDaiDien)}
+                      className={`rounded-2xl p-3 bg-[#11192c] border-2 transition-all flex flex-col justify-between ${
+                        role === 'player' ? 'cursor-pointer hover:border-neonCyan/70' : ''
+                      } ${
+                        isSelected
+                          ? 'border-emerald-400 bg-emerald-950/25 shadow-[0_0_16px_rgba(16,185,129,0.3)]'
+                          : 'border-slate-800 hover:border-neonCyan/45'
+                      }`}
+                    >
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="text-2xl">{c.bieuTuong}</span>
+                          {teamVotes > 0 && (
+                            <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-orbitron text-[10px] font-bold">
+                              {teamVotes} phiếu
+                            </span>
+                          )}
+                        </div>
+                        <h4 className="font-orbitron font-bold text-sm text-white truncate">{c.tenDaiDien}</h4>
+                        <p className="text-[11px] font-exo text-neonCyan mb-1.5 truncate">{c.roleTag}</p>
+                        {specialSkill && (
+                          <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-400/30 text-[11px] font-exo text-amber-200 leading-snug">
+                            ⚡ <strong>{specialSkill.tenSkill}</strong> ({specialSkill.apCost} AP · {specialSkill.attackPower} DMG)
+                          </div>
                         )}
                       </div>
-                      <h4 className="font-orbitron font-bold text-sm text-white">{c.tenDaiDien}</h4>
-                      <p className="text-[11px] font-exo text-neonCyan mb-2">{c.roleTag}</p>
-                      {specialSkill && (
-                        <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-400/30 text-[11px] font-exo text-amber-200">
-                          ⚡ <strong>{specialSkill.tenSkill}</strong> ({specialSkill.apCost} AP · {specialSkill.attackPower} DMG)
+
+                      {role === 'player' && (
+                        <div className="mt-2 pt-1.5 border-t border-slate-800 text-center font-orbitron text-[11px] font-bold text-emerald-300">
+                          {isSelected ? '✓ BẠN ĐÃ CHỌN' : 'BẦU CHỌN'}
                         </div>
                       )}
                     </div>
-
-                    {role === 'player' && (
-                      <div className="mt-3 pt-2 border-t border-slate-800 text-center font-orbitron text-xs font-bold text-emerald-300">
-                        {isSelected ? '✓ BẠN ĐÃ CHỌN' : 'BẦU CHỌN'}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
           )}
         </div>
       )}
 
       {/* =================================================================== */}
-      {/* PHA 2: QUÁI THÚ A.I TẤN CÔNG BẰNG CÂU HỎI -> TRẢ LỜI ĐÚNG NẠP AP */}
+      {/* KHUNG HOST THỐNG NHẤT GIỮ NGUYÊN 1 INSTANCE 3D ARENA XUYÊN SUỐT TRẬN */}
       {/* =================================================================== */}
-      {(stage === 'question' || stage === 'reveal') && qData && (
-        <div className="flex-1 w-full max-w-5xl mx-auto p-4 md:p-6 space-y-4">
-          {role === 'host' ? (
-            <>
-              <div className="flex flex-wrap items-center justify-between bg-[#11192c] border border-neonCyan/35 rounded-2xl px-5 py-3 gap-3">
-                <div>
-                  <span className="font-orbitron font-bold text-sm text-neonCyan">
-                    🧠 CÂU HỎI {qData.questionIndex + 1} / {qData.totalQuestions}
-                  </span>
-                  {activeBoss && (
-                    <p className="text-xs font-exo text-amber-300">
-                      Đang chạm trán Ô #{activeBoss.tileIndex}: <strong>{activeBoss.icon} {activeBoss.name}</strong> ({activeBoss.currentHp}/{activeBoss.maxHp} HP · AI IQ {activeBoss.iqLevel}%)
-                    </p>
-                  )}
-                </div>
-                <div className="flex items-center gap-4">
-                  {stage === 'question' && (
-                    <span className="font-exo text-sm text-gray-300">
-                      Đã trả lời: <strong className="text-emerald-300">{answeredCount}/{players.length}</strong>
-                    </span>
-                  )}
-                  <span className={`font-orbitron font-black text-2xl ${timeLeft <= 5 ? 'text-rose-500 animate-pulse' : 'text-neonCyan'}`}>
-                    ⏳ {timeLeft}s
-                  </span>
-                  <button
-                    onClick={handleHostNextStep}
-                    className="px-4 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-orbitron text-xs"
-                  >
-                    {stage === 'question' ? 'Chốt đáp án ⏭' : 'Qua bầu chiêu ⚔️'}
-                  </button>
-                </div>
+      {isHostArenaActive && (
+        <div className="flex-1 min-h-0 w-full max-w-6xl mx-auto px-4 pt-1.5 pb-2.5 flex flex-col gap-2">
+          {/* Thanh trạng thái hiệp cho creature_result / action_vote / battle_result */}
+          {stage === 'creature_result' && (
+            <div className="bg-[#11192c] border border-neonCyan/40 rounded-xl px-4 py-2 flex items-center justify-between gap-2 shrink-0">
+              <span className="text-xs font-orbitron font-bold text-neonCyan uppercase">
+                ⚔️ HAI CHIẾN THẦN ĐÃ SẴN SÀNG XUẤT PHÁT TẠI Ô #1!
+              </span>
+              <div className="flex items-center gap-3">
+                <span className="font-orbitron font-black text-lg text-amber-300">⏳ {timeLeft}s</span>
+                <button
+                  onClick={handleHostNextStep}
+                  className="px-3.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-orbitron text-xs"
+                >
+                  Vào câu hỏi 1 ⏭
+                </button>
               </div>
+            </div>
+          )}
 
-              <div className="bg-[#11192c] border border-neonCyan/40 rounded-2xl p-6 text-center">
-                <h3 className="font-exo font-bold text-xl md:text-2xl text-white leading-relaxed">
+          {(stage === 'action_vote' || stage === 'battle_result') && (
+            <div className="bg-[#11192c] border border-amber-400/45 rounded-xl px-4 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="font-orbitron font-bold text-xs text-amber-300 uppercase">
+                  {stage === 'action_vote'
+                    ? `⚔️ HIỆP ${battleVoteInit?.roundNumber || 1}/${battleVoteInit?.totalRounds || 20}: BẦU CHIÊU & XÚC XẮC`
+                    : `🔥 GIAO TRANH HIỆP ${battleResult?.roundNumber || 1}`}
+                </span>
+                <span className="font-exo text-xs text-gray-300">
+                  Phe A bầu: <strong>{skillVoteProg.summary.A?.voted || 0}/{skillVoteProg.summary.A?.total || 0}</strong> ·{' '}
+                  Phe B bầu: <strong>{skillVoteProg.summary.B?.voted || 0}/{skillVoteProg.summary.B?.total || 0}</strong>
+                </span>
+              </div>
+              <div className="flex items-center gap-3">
+                <span className="font-orbitron font-black text-lg text-amber-300">⏳ {timeLeft}s</span>
+                <button
+                  onClick={handleHostNextStep}
+                  className="px-3.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-orbitron text-xs"
+                >
+                  {stage === 'action_vote' ? 'Khóa chiêu ngay ⚡' : 'Câu tiếp theo ⏭'}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* VÙNG ĐẤU TRƯỜNG 3D — LUÔN GIỮ CÙNG MỘT VỊ TRÍ CÂY REACT (KHÔNG UNMOUNT) */}
+          <div
+            key="host-persistent-arena"
+            className={
+              stage === 'finished'
+                ? 'h-[210px] shrink-0'
+                : stage === 'question' || stage === 'reveal'
+                ? 'flex-1 min-h-[225px]'
+                : 'flex-1 min-h-[260px]'
+            }
+          >
+            <Suspense fallback={<div className="w-full h-full rounded-2xl bg-slate-900 animate-pulse" />}>
+              <LanBattleArena3D
+                creatureA={arenaCreatureA}
+                creatureB={arenaCreatureB}
+                currentBoss={activeBoss}
+                battleResult={stage === 'battle_result' ? battleResult : null}
+                winnerTeam={stage === 'finished' ? finishSummary?.winnerTeam : null}
+                isForfeit={stage === 'finished' ? Boolean(finishSummary?.forfeit) : false}
+                aiOverlay={aiOverlayData}
+                heightClass="h-full"
+              />
+            </Suspense>
+          </div>
+
+          {/* NỬA DƯỚI KHI Ở PHA CÔNG BỐ 2 CHIẾN THẦN */}
+          {stage === 'creature_result' && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 shrink-0">
+              {[
+                { key: 'A', data: selectedCreaturesPair.A, label: '🔴 Phe A', border: 'border-[#ff6b6b]' },
+                { key: 'B', data: selectedCreaturesPair.B, label: '🔵 Phe B', border: 'border-[#5271ff]' }
+              ].map((side) => (
+                <div key={side.key} className={`bg-[#11192c] border ${side.border} rounded-xl px-4 py-2.5 flex items-center gap-3`}>
+                  <div className="text-3xl">{side.data?.bieuTuong || '🦖'}</div>
+                  <div className="min-w-0">
+                    <span className="text-[10px] font-orbitron text-gray-400 uppercase">{side.label}</span>
+                    <h4 className="font-orbitron font-black text-base text-white truncate">{side.data?.tenDaiDien}</h4>
+                    <p className="text-xs font-exo text-neonCyan truncate">{side.data?.roleTag}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* NỬA DƯỚI Ở PHA CÂU HỎI & CÔNG BỐ ĐÁP ÁN: CÂU HỎI + 4 ĐÁP ÁN */}
+          {(stage === 'question' || stage === 'reveal') && qData && (
+            <div className="shrink-0 space-y-2">
+              <div className="bg-[#11192c] border border-neonCyan/35 rounded-xl px-4 py-2.5 space-y-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="font-orbitron font-bold text-xs text-neonCyan whitespace-nowrap">
+                      🧠 CÂU {qData.questionIndex + 1}/{qData.totalQuestions}
+                    </span>
+                    {activeBoss && (
+                      <span className="text-xs font-exo text-amber-300 truncate">
+                        · Ô #{activeBoss.tileIndex}: <strong>{activeBoss.icon} {activeBoss.name}</strong> ({activeBoss.currentHp}/{activeBoss.maxHp} HP)
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-3 shrink-0">
+                    {stage === 'question' && (
+                      <span className="font-exo text-xs text-gray-300">
+                        Đã trả lời: <strong className="text-emerald-300">{answeredCount}/{players.length}</strong>
+                      </span>
+                    )}
+                    <span className={`font-orbitron font-black text-lg ${timeLeft <= 5 ? 'text-rose-500 animate-pulse' : 'text-neonCyan'}`}>
+                      ⏳ {timeLeft}s
+                    </span>
+                    <button
+                      onClick={handleHostNextStep}
+                      className="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 font-orbitron text-xs"
+                    >
+                      {stage === 'question' ? 'Chốt đáp án ⏭' : 'Qua bầu chiêu ⚔️'}
+                    </button>
+                  </div>
+                </div>
+
+                <h3 className="font-exo font-bold text-base md:text-lg text-white leading-snug">
                   {qData.question}
                 </h3>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                 {qData.options.map((opt, idx) => {
                   const st = OPTION_STYLES[idx % 4];
                   const isCorrect = stage === 'reveal' && revealData?.correctAnswer === idx;
@@ -1552,21 +1667,21 @@ const LanKahootModal = ({
                   const cls =
                     stage === 'reveal'
                       ? isCorrect
-                        ? `${st.bg} ring-4 ring-white`
+                        ? `${st.bg} ring-2 ring-white`
                         : st.dim
                       : st.bg;
 
                   return (
                     <div
                       key={idx}
-                      className={`p-4 md:p-5 rounded-2xl border-2 flex items-center justify-between gap-3 transition-all ${cls}`}
+                      className={`px-3.5 py-2.5 rounded-xl border-2 flex items-center justify-between gap-2.5 transition-all ${cls}`}
                     >
-                      <div className="flex items-center gap-3">
-                        <span className="text-2xl font-bold">{st.shape}</span>
-                        <span className="font-exo font-bold text-base md:text-lg">{opt}</span>
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="text-lg font-bold shrink-0">{st.shape}</span>
+                        <span className="font-exo font-bold text-sm md:text-base leading-snug">{opt}</span>
                       </div>
                       {stage === 'reveal' && (
-                        <span className="px-3 py-1 rounded-lg bg-black/45 font-orbitron font-bold text-xs whitespace-nowrap">
+                        <span className="px-2.5 py-0.5 rounded-lg bg-black/45 font-orbitron font-bold text-[11px] whitespace-nowrap shrink-0">
                           {isCorrect ? '✓ ĐÚNG · ' : ''}
                           {count} chọn
                         </span>
@@ -1577,224 +1692,276 @@ const LanKahootModal = ({
               </div>
 
               {stage === 'reveal' && revealData && (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-fade-in-up">
-                  <div className="bg-emerald-950/35 border border-emerald-400/45 rounded-2xl p-4 space-y-2">
-                    <h4 className="font-orbitron font-bold text-xs text-emerald-300 uppercase">
-                      ⚡ Điểm Hành Động (AP) Nạp Được Sau Đòn Hỏi Của Boss
-                    </h4>
-                    <p className="font-exo text-sm text-white">
-                      🔴 Phe A: Đúng <strong>{revealData.teamRound?.A?.correct}</strong> · TB{' '}
-                      <strong>{revealData.teamRound?.A?.average}</strong> đ →{' '}
-                      <strong className="text-amber-300">+{revealData.teamRound?.A?.apEarned} AP</strong>
-                    </p>
-                    <p className="font-exo text-sm text-white">
-                      🔵 Phe B: Đúng <strong>{revealData.teamRound?.B?.correct}</strong> · TB{' '}
-                      <strong>{revealData.teamRound?.B?.average}</strong> đ →{' '}
-                      <strong className="text-amber-300">+{revealData.teamRound?.B?.apEarned} AP</strong>
-                    </p>
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-2">
+                  <div className="md:col-span-5 bg-emerald-950/35 border border-emerald-400/45 rounded-xl px-3.5 py-2 flex flex-col justify-center">
+                    <div className="font-exo text-xs text-white flex flex-wrap items-center justify-between gap-2">
+                      <span>
+                        🔴 Phe A: Đúng <strong>{revealData.teamRound?.A?.correct}</strong> →{' '}
+                        <strong className="text-amber-300">+{revealData.teamRound?.A?.apEarned} AP</strong>
+                      </span>
+                      <span>
+                        🔵 Phe B: Đúng <strong>{revealData.teamRound?.B?.correct}</strong> →{' '}
+                        <strong className="text-amber-300">+{revealData.teamRound?.B?.apEarned} AP</strong>
+                      </span>
+                    </div>
                   </div>
-                  <div className="bg-purple-950/30 border border-purple-400/40 rounded-2xl p-4">
-                    <h4 className="font-orbitron font-bold text-xs text-purple-300 uppercase mb-1">
-                      📖 Giải Thích Khoa Học EvoLife
-                    </h4>
-                    <p className="font-exo text-xs md:text-sm text-gray-200 leading-relaxed">
+                  <div className="md:col-span-7 bg-purple-950/30 border border-purple-400/40 rounded-xl px-3.5 py-1.5 max-h-[54px] overflow-y-auto">
+                    <p className="font-exo text-xs text-gray-200 leading-snug">
+                      <strong className="text-purple-300">📖 Giải thích: </strong>
                       {revealData.explanation}
                     </p>
                   </div>
                 </div>
               )}
-            </>
-          ) : (
-            <div className="space-y-4">
-              {stage === 'question' ? (
-                <>
-                  <div className="flex items-center justify-between bg-[#11192c] px-4 py-2.5 rounded-xl border border-slate-700">
-                    <span className="font-orbitron text-xs text-amber-300">
-                      Câu {qData.questionIndex + 1}/{qData.totalQuestions} · {qData.currentBoss?.icon} {qData.currentBoss?.name}
-                    </span>
-                    <span className={`font-orbitron font-black text-xl ${timeLeft <= 5 ? 'text-rose-500 animate-pulse' : 'text-neonCyan'}`}>
-                      ⏳ {timeLeft}s
-                    </span>
-                  </div>
+            </div>
+          )}
 
-                  <div className="bg-[#11192c] border border-slate-700 rounded-2xl p-4 text-center">
-                    <p className="font-exo font-bold text-base md:text-lg text-white">{qData.question}</p>
-                  </div>
-
-                  {myOption === null ? (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                      {qData.options.map((opt, idx) => {
-                        const st = OPTION_STYLES[idx % 4];
-                        return (
-                          <button
-                            key={idx}
-                            onClick={() => handlePlayerAnswer(idx)}
-                            className={`p-5 rounded-2xl border-2 flex items-center gap-3 text-left active:scale-95 transition-transform ${st.bg}`}
-                          >
-                            <span className="text-3xl font-bold">{st.shape}</span>
-                            <span className="font-exo font-bold text-base md:text-lg">{opt}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <div className="bg-[#11192c] border border-neonCyan/40 rounded-2xl p-8 text-center space-y-3">
-                      <div className="text-4xl animate-bounce">⚡</div>
-                      <h4 className="font-orbitron font-bold text-xl text-neonCyan">ĐÃ KHÓA ĐÁP ÁN!</h4>
-                      {myLockedMs !== null && (
-                        <p className="font-exo text-sm text-gray-300">
-                          Phản xạ trong <strong className="text-emerald-300">{(myLockedMs / 1000).toFixed(2)}s</strong>
-                        </p>
+          {/* DẢI TÓM TẮT SÁT THƯƠNG HIỆP ĐẤU Ở PHA GIAO TRANH */}
+          {stage === 'battle_result' && battleResult && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 shrink-0">
+              {[
+                { key: 'A', data: battleResult.teamA, title: '🔴 Phe A', border: 'border-[#ff6b6b]/60' },
+                { key: 'B', data: battleResult.teamB, title: '🔵 Phe B', border: 'border-[#5271ff]/60' }
+              ].map((side) => (
+                <div key={side.key} className={`bg-[#11192c] border ${side.border} rounded-xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2`}>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="font-orbitron font-bold text-xs text-white truncate">
+                      {side.title}: {side.data?.skill?.tenSkill}
+                      {side.data?.diceResult && (
+                        <span className="ml-1.5 text-amber-300">
+                          [{side.data.diceResult.dice.join('·')}]
+                        </span>
                       )}
-                      <p className="font-exo text-xs text-gray-400">Chờ nạp Điểm Hành Động (AP) để săn Quái thú A.I...</p>
-                    </div>
-                  )}
-                </>
-              ) : (
-                myResult && (
-                  <div
-                    className={`max-w-lg mx-auto p-6 rounded-2xl border-2 text-center space-y-3 animate-fade-in-up ${
-                      myResult.isCorrect
-                        ? 'bg-emerald-950/60 border-emerald-400'
-                        : 'bg-rose-950/60 border-rose-500'
-                    }`}
-                  >
-                    <div className="text-4xl">{myResult.isCorrect ? '🎉' : '💥'}</div>
-                    <h3 className="font-orbitron font-black text-2xl">
-                      {myResult.isCorrect ? 'TRẢ LỜI CHÍNH XÁC!' : 'HỤT MẤT RỒI!'}
-                    </h3>
-                    <p className="font-orbitron font-bold text-lg text-neonCyan">
-                      +{myResult.pointsEarned} đ · Phe {myTeam} nạp{' '}
-                      <span className="text-amber-300">+{myResult.myTeamStat?.apEarned || 0} AP</span>!
-                    </p>
-                    <p className="font-exo text-xs text-gray-200 bg-black/35 p-3 rounded-xl">
-                      {myResult.explanation}
-                    </p>
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-slate-800 font-orbitron text-[10px] text-amber-300 whitespace-nowrap">
+                      -{side.data?.apSpent || 0} AP
+                    </span>
                   </div>
-                )
-              )}
+                  <span className="font-exo text-xs text-gray-300 whitespace-nowrap">
+                    Boss: <strong className="text-amber-300">{side.data?.damageToBoss || 0} DMG</strong> ·{' '}
+                    Mất: <strong className="text-rose-400">-{side.data?.damageTaken || 0} HP</strong> ·{' '}
+                    Hạ: <strong className="text-emerald-300">💀 {side.data?.kills || 0}</strong>
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* NỬA DƯỚI MÀN VINH DANH CUỐI TRẬN CỦA HOST — BẢNG XẾP HẠNG CUỘN ĐỘC LẬP */}
+          {stage === 'finished' && finishSummary && (
+            <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3">
+              <div
+                className={`lg:col-span-7 min-h-0 rounded-2xl p-4 border-2 flex flex-col justify-between gap-2 ${
+                  finishSummary.forfeit
+                    ? 'bg-gradient-to-br from-amber-950/70 via-[#11192c] to-emerald-950/70 border-amber-400'
+                    : 'bg-[#11192c] border-yellow-400'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
+                  <div>
+                    <span className="inline-block px-2.5 py-0.5 rounded-full bg-yellow-400/20 border border-yellow-300 font-orbitron font-bold text-[10px] text-yellow-300 uppercase">
+                      {finishSummary.forfeit ? '🏳️ XỬ THẮNG DO BỎ CUỘC' : '🏆 VINH DANH CHUNG CUỘC'}
+                    </span>
+                    <h3 className="font-orbitron font-black text-xl md:text-2xl text-white mt-1">
+                      {finishSummary.winnerTeam
+                        ? `👑 PHE ${finishSummary.winnerTeam} VÔ ĐỊCH HÀNH TRÌNH!`
+                        : finishSummary.aborted
+                        ? '⚠️ TRẬN ĐẤU ĐÃ DỪNG'
+                        : '🤝 HAI ĐỘI ĐỒNG HẠNG KỶ LỤC!'}
+                    </h3>
+                  </div>
+
+                  <button
+                    onClick={() => {
+                      evolifeSfx.click();
+                      resetToJoinHome('');
+                    }}
+                    className="px-4 py-2 rounded-xl bg-neonCyan hover:bg-white text-slate-950 font-orbitron font-extrabold text-xs transition-all shrink-0"
+                  >
+                    🔄 MỞ HÀNH TRÌNH MỚI
+                  </button>
+                </div>
+
+                <p className="font-exo text-xs text-emerald-200 shrink-0">
+                  {finishSummary.reason}
+                </p>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 min-h-0 flex-1">
+                  {[
+                    { key: 'A', data: finishSummary.teamA, border: 'border-[#ff6b6b]' },
+                    { key: 'B', data: finishSummary.teamB, border: 'border-[#5271ff]' }
+                  ].map((t) => (
+                    <div key={t.key} className={`p-3 rounded-xl bg-[#090e1a] border-l-4 ${t.border} flex flex-col min-h-0`}>
+                      <div className="flex items-center justify-between gap-2 shrink-0">
+                        <div className="min-w-0">
+                          <p className="font-orbitron font-bold text-xs text-white truncate">
+                            {t.key === 'A' ? '🔴 Phe A' : '🔵 Phe B'} · {t.data?.creatureIcon} {t.data?.creatureName}
+                          </p>
+                          <p className="font-exo text-[11px] text-gray-400">
+                            ST: <strong className="text-amber-300">{t.data?.totalDamageDealt ?? 0}</strong> ·{' '}
+                            Điểm: <strong className="text-neonCyan">{t.data?.score ?? 0}</strong>
+                          </p>
+                        </div>
+                        <span className="font-orbitron font-black text-lg text-emerald-300 whitespace-nowrap">
+                          💀 {t.data?.kills ?? 0}
+                        </span>
+                      </div>
+
+                      {t.data?.defeatedMonsters?.length > 0 && (
+                        <div className="flex flex-wrap gap-1 mt-1.5 pt-1.5 border-t border-slate-800 overflow-y-auto min-h-0">
+                          {t.data.defeatedMonsters.map((m) => (
+                            <span
+                              key={m.tileIndex}
+                              className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] font-exo text-gray-200"
+                            >
+                              #{m.tileIndex} {m.icon} {m.name}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="lg:col-span-5 min-h-0 bg-[#11192c] border border-slate-800 rounded-2xl p-3.5 flex flex-col">
+                <h4 className="font-orbitron font-bold text-xs text-neonCyan uppercase mb-2 shrink-0">
+                  🏅 Bảng Xếp Hạng Cá Nhân ({finishSummary.leaderboard?.length || 0})
+                </h4>
+                <div className="flex-1 min-h-0 overflow-y-auto space-y-1.5 pr-1.5">
+                  {(finishSummary.leaderboard || []).map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-[#090e1a] border border-slate-800 text-xs"
+                    >
+                      <span className="font-exo font-bold text-white truncate pr-2">
+                        #{item.rank} {item.avatar} {item.nickname}{' '}
+                        <span className={item.team === 'A' ? 'text-[#ff6b6b]' : 'text-[#7aa2ff]'}>
+                          [Phe {item.team}]
+                        </span>
+                        {item.departed && (
+                          <span className="ml-1 text-[10px] text-rose-400">(Rời)</span>
+                        )}
+                      </span>
+                      <span className="font-orbitron font-bold text-neonCyan whitespace-nowrap">
+                        {item.score} đ ({item.correctCount}✓)
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
           )}
         </div>
       )}
 
       {/* =================================================================== */}
-      {/* PHA 3: BẦU KỸ NĂNG + 🎲 GAMBLING 3 XÚC XẮC & GIAO TRANH BOSS A.I */}
+      {/* GIAO DIỆN NGƯỜI CHƠI (PLAYER) Ở PHA CÂU HỎI, BẦU CHIÊU & CUỐI TRẬN */}
       {/* =================================================================== */}
-      {(stage === 'action_vote' || stage === 'battle_result') && (
-        <div className="flex-1 w-full max-w-5xl mx-auto p-4 md:p-6 space-y-4">
-          <div className="bg-[#11192c] border border-amber-400/45 rounded-2xl px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+      {role === 'player' && (stage === 'question' || stage === 'reveal') && qData && (
+        <div className="flex-1 min-h-0 w-full max-w-4xl mx-auto px-4 py-3 overflow-y-auto flex flex-col justify-center gap-3">
+          {stage === 'question' ? (
+            <>
+              <div className="flex items-center justify-between bg-[#11192c] px-4 py-2 rounded-xl border border-slate-700 shrink-0">
+                <span className="font-orbitron text-xs text-amber-300">
+                  Câu {qData.questionIndex + 1}/{qData.totalQuestions} · {qData.currentBoss?.icon} {qData.currentBoss?.name}
+                </span>
+                <span className={`font-orbitron font-black text-xl ${timeLeft <= 5 ? 'text-rose-500 animate-pulse' : 'text-neonCyan'}`}>
+                  ⏳ {timeLeft}s
+                </span>
+              </div>
+
+              <div className="bg-[#11192c] border border-slate-700 rounded-2xl p-4 text-center shrink-0">
+                <p className="font-exo font-bold text-base md:text-lg text-white">{qData.question}</p>
+              </div>
+
+              {myOption === null ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {qData.options.map((opt, idx) => {
+                    const st = OPTION_STYLES[idx % 4];
+                    return (
+                      <button
+                        key={idx}
+                        onClick={() => handlePlayerAnswer(idx)}
+                        className={`p-4 rounded-2xl border-2 flex items-center gap-3 text-left active:scale-95 transition-transform ${st.bg}`}
+                      >
+                        <span className="text-2xl font-bold">{st.shape}</span>
+                        <span className="font-exo font-bold text-base">{opt}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="bg-[#11192c] border border-neonCyan/40 rounded-2xl p-7 text-center space-y-2.5">
+                  <div className="text-4xl animate-bounce">⚡</div>
+                  <h4 className="font-orbitron font-bold text-xl text-neonCyan">ĐÃ KHÓA ĐÁP ÁN!</h4>
+                  {myLockedMs !== null && (
+                    <p className="font-exo text-sm text-gray-300">
+                      Phản xạ trong <strong className="text-emerald-300">{(myLockedMs / 1000).toFixed(2)}s</strong>
+                    </p>
+                  )}
+                  <p className="font-exo text-xs text-gray-400">Chờ nạp Điểm Hành Động (AP) để săn Quái thú A.I...</p>
+                </div>
+              )}
+            </>
+          ) : (
+            myResult && (
+              <div
+                className={`max-w-lg w-full mx-auto p-5 rounded-2xl border-2 text-center space-y-2.5 ${
+                  myResult.isCorrect
+                    ? 'bg-emerald-950/60 border-emerald-400'
+                    : 'bg-rose-950/60 border-rose-500'
+                }`}
+              >
+                <div className="text-3xl">{myResult.isCorrect ? '🎉' : '💥'}</div>
+                <h3 className="font-orbitron font-black text-xl">
+                  {myResult.isCorrect ? 'TRẢ LỜI CHÍNH XÁC!' : 'HỤT MẤT RỒI!'}
+                </h3>
+                <p className="font-orbitron font-bold text-base text-neonCyan">
+                  +{myResult.pointsEarned} đ · Phe {myTeam} nạp{' '}
+                  <span className="text-amber-300">+{myResult.myTeamStat?.apEarned || 0} AP</span>!
+                </p>
+                <p className="font-exo text-xs text-gray-200 bg-black/35 p-3 rounded-xl max-h-28 overflow-y-auto">
+                  {myResult.explanation}
+                </p>
+              </div>
+            )
+          )}
+        </div>
+      )}
+
+      {role === 'player' && (stage === 'action_vote' || stage === 'battle_result') && (
+        <div className="flex-1 min-h-0 w-full max-w-5xl mx-auto px-4 py-2.5 flex flex-col gap-2.5">
+          <div className="bg-[#11192c] border border-amber-400/45 rounded-xl px-4 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
             <div>
-              <span className="font-orbitron font-bold text-xs md:text-sm text-amber-300 uppercase">
+              <span className="font-orbitron font-bold text-xs text-amber-300 uppercase">
                 {stage === 'action_vote'
-                  ? `⚔️ HIỆP ${battleVoteInit?.roundNumber || 1}/${battleVoteInit?.totalRounds || 20}: BẦU CHIÊU HOẶC CƯỢC XÚC XẮC SĂN BOSS!`
-                  : `🔥 KẾT QUẢ GIAO TRANH HIỆP ${battleResult?.roundNumber || 1} TRÊN BÀN CỜ A.I`}
+                  ? `⚔️ HIỆP ${battleVoteInit?.roundNumber || 1}/${battleVoteInit?.totalRounds || 20}: BẦU CHIÊU HOẶC CƯỢC XÚC XẮC!`
+                  : `🔥 KẾT QUẢ GIAO TRANH HIỆP ${battleResult?.roundNumber || 1}`}
               </span>
               <p className="font-exo text-xs text-gray-300">
                 Phe A đã chọn: <strong>{skillVoteProg.summary.A?.voted || 0}/{skillVoteProg.summary.A?.total || 0}</strong> ·{' '}
                 Phe B đã chọn: <strong>{skillVoteProg.summary.B?.voted || 0}/{skillVoteProg.summary.B?.total || 0}</strong>
               </p>
             </div>
-            <div className="flex items-center gap-3">
-              <span className="font-orbitron font-black text-2xl text-amber-300">⏳ {timeLeft}s</span>
-              {role === 'host' && (
-                <button
-                  onClick={handleHostNextStep}
-                  className="px-4 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-orbitron text-xs"
-                >
-                  {stage === 'action_vote' ? 'Khóa chiêu ngay ⚡' : 'Câu tiếp theo ⏭'}
-                </button>
-              )}
-            </div>
+            <span className="font-orbitron font-black text-xl text-amber-300">⏳ {timeLeft}s</span>
           </div>
 
-          {/* MÀN HÌNH HOST: ĐẤU TRƯỜNG 3D + BẢNG PHÂN TÍCH BỘ NÃO A.I HỌC CHIẾN THUẬT */}
-          {role === 'host' && (
-            <>
-              <Suspense fallback={<div className="h-80 rounded-2xl bg-slate-900 animate-pulse" />}>
-                <LanBattleArena3D
-                  creatureA={arenaCreatureA}
-                  creatureB={arenaCreatureB}
-                  currentBoss={activeBoss}
-                  battleResult={stage === 'battle_result' ? battleResult : null}
-                />
-              </Suspense>
-
-              {/* Khung hiển thị trực tiếp Bộ não Markov + Q-Learning của A.I */}
-              <div className="bg-purple-950/35 border border-purple-400/45 rounded-2xl p-4 space-y-1.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-orbitron font-bold text-xs text-purple-300 uppercase">
-                    🧠 BỘ NÃO A.I HỌC CHIẾN THUẬT (MARKOV + Q-LEARNING TELEMETRY)
-                  </span>
-                  <span className="px-2.5 py-0.5 rounded-full bg-purple-500/25 border border-purple-400/50 font-orbitron text-[10px] text-amber-200">
-                    {stage === 'battle_result' && battleResult?.bossDecision
-                      ? `IQ ${battleResult.bossDecision.iqLevel}% · ${battleResult.bossDecision.aiTier}`
-                      : `IQ ${aiPreview?.iqLevel || activeBoss?.iqLevel || 20}% · ${aiPreview?.aiTier || activeBoss?.aiTier || 'PROBE'}`}
-                  </span>
-                </div>
-
-                {stage === 'battle_result' && battleResult?.bossDecision ? (
-                  <p className="font-exo text-xs md:text-sm text-gray-200">
-                    👉 <strong>Quyết định của {battleResult.bossBefore?.name}:</strong> {battleResult.bossDecision.reasoning}
-                  </p>
-                ) : (
-                  <p className="font-exo text-xs text-gray-300">
-                    A.I đang đọc thói quen 2 Phe — Dự báo Phe A tung Special:{' '}
-                    <strong className="text-amber-300">{Math.round((aiPreview?.predA?.pSpecial || 0) * 100)}%</strong> ·{' '}
-                    Dự báo Phe B tung Special:{' '}
-                    <strong className="text-amber-300">{Math.round((aiPreview?.predB?.pSpecial || 0) * 100)}%</strong>
-                  </p>
-                )}
-              </div>
-
-              {stage === 'battle_result' && battleResult && (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-fade-in-up">
-                  {[
-                    { key: 'A', data: battleResult.teamA, title: '🔴 Phe A', border: 'border-[#ff6b6b]/60' },
-                    { key: 'B', data: battleResult.teamB, title: '🔵 Phe B', border: 'border-[#5271ff]/60' }
-                  ].map((side) => (
-                    <div key={side.key} className={`bg-[#11192c] border ${side.border} rounded-2xl p-4 space-y-1.5`}>
-                      <div className="flex items-center justify-between flex-wrap gap-1">
-                        <span className="font-orbitron font-bold text-sm text-white">
-                          {side.title}: {side.data?.skill?.tenSkill}
-                          {side.data?.diceResult && (
-                            <span className="ml-2 text-amber-300">
-                              [{side.data.diceResult.dice.join('·')}]
-                            </span>
-                          )}
-                        </span>
-                        <span className="px-2.5 py-0.5 rounded-full bg-slate-800 font-orbitron text-xs text-amber-300">
-                          -{side.data?.apSpent || 0} AP
-                        </span>
-                      </div>
-                      <p className="font-exo text-xs text-gray-300">
-                        Gây lên Boss: <strong className="text-amber-300">{side.data?.damageToBoss || 0} DMG</strong> ·{' '}
-                        Mất máu: <strong className="text-rose-400">-{side.data?.damageTaken || 0} HP</strong> ·{' '}
-                        Tổng hạ gục: <strong className="text-emerald-300">💀 {side.data?.kills || 0}</strong>
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </>
-          )}
-
-          {/* MÀN HÌNH ĐIỆN THOẠI NGƯỜI CHƠI: CÔNG / THỦ / SPECIAL + 🎲 XÚC XẮC GAMBLING TẤT TAY AP! */}
-          {role === 'player' && stage === 'action_vote' && battleVoteInit && (
-            <div className="space-y-4">
-              <div className="bg-[#11192c] border border-slate-700 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs font-exo">
+          {stage === 'action_vote' && battleVoteInit && (
+            <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-2.5">
+              <div className="bg-[#11192c] border border-slate-700 rounded-xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs font-exo">
                 <span>
                   Mục tiêu Ô #{battleVoteInit.currentBoss?.tileIndex}:{' '}
                   <strong className="text-amber-300">
                     {battleVoteInit.currentBoss?.icon} {battleVoteInit.currentBoss?.name} ({battleVoteInit.currentBoss?.currentHp} HP · IQ {battleVoteInit.currentBoss?.iqLevel}%)
                   </strong>
                 </span>
-                <span className="px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400 text-amber-300 font-orbitron font-bold">
-                  Điểm Hành Động Phe {myTeam}: ⚡ {skillVoteProg.ap} AP
+                <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400 text-amber-300 font-orbitron font-bold">
+                  Phe {myTeam}: ⚡ {skillVoteProg.ap} AP
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {[
                   { type: 'ATTACK', label: '⚔ Kỹ Năng Tấn Công & Special', border: 'border-rose-500/40' },
                   { type: 'DEFEND', label: '🛡 Kỹ Năng Phòng Thủ & Hồi Máu', border: 'border-blue-500/40' }
@@ -1803,8 +1970,8 @@ const LanKahootModal = ({
                   const totalTeamMembers = Math.max(1, skillVoteProg.summary?.[myTeam]?.total || 1);
 
                   return (
-                    <div key={col.type} className={`bg-[#11192c] border ${col.border} rounded-2xl p-4 space-y-3`}>
-                      <h4 className="font-orbitron font-bold text-sm text-white">{col.label}</h4>
+                    <div key={col.type} className={`bg-[#11192c] border ${col.border} rounded-2xl p-3 space-y-2`}>
+                      <h4 className="font-orbitron font-bold text-xs text-white">{col.label}</h4>
 
                       {skillsList.map((sk) => {
                         const lacksAp = sk.apCost > skillVoteProg.ap;
@@ -1819,83 +1986,83 @@ const LanKahootModal = ({
                             type="button"
                             disabled={lacksAp}
                             onClick={() => handleVoteSkill(sk.maSkill)}
-                            className={`w-full text-left p-3.5 rounded-2xl border-2 transition-all space-y-2 ${
+                            className={`w-full text-left p-2.5 rounded-xl border-2 transition-all space-y-1.5 ${
                               lacksAp
                                 ? 'bg-slate-900/50 border-slate-800 opacity-50 cursor-not-allowed'
                                 : isMine
-                                ? 'bg-emerald-950/40 border-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.3)]'
+                                ? 'bg-emerald-950/40 border-emerald-400 shadow-[0_0_12px_rgba(16,185,129,0.28)]'
                                 : sk.isSpecial
                                 ? 'bg-amber-950/25 border-amber-400/70 hover:border-amber-300'
                                 : 'bg-[#090e1a] border-slate-700 hover:border-neonCyan'
                             }`}
                           >
                             <div className="flex items-center justify-between gap-2 flex-wrap">
-                              <span className="font-orbitron font-bold text-sm text-white">
+                              <span className="font-orbitron font-bold text-xs text-white">
                                 {sk.isSpecial ? '🌟 ' : ''}
                                 {sk.tenSkill}
                               </span>
-                              <div className="flex items-center gap-1.5">
+                              <div className="flex items-center gap-1">
                                 {sk.isSpecial && (
-                                  <span className="px-2 py-0.5 rounded bg-amber-400 text-black font-orbitron font-black text-[10px]">
+                                  <span className="px-1.5 py-0.5 rounded bg-amber-400 text-black font-orbitron font-black text-[9px]">
                                     SPECIAL
                                   </span>
                                 )}
                                 {isLeading && (
-                                  <span className="px-2 py-0.5 rounded bg-cyan-500/25 text-cyan-200 font-exo font-bold text-[10px]">
+                                  <span className="px-1.5 py-0.5 rounded bg-cyan-500/25 text-cyan-200 font-exo font-bold text-[10px]">
                                     Dẫn đầu
                                   </span>
                                 )}
                                 {isMine && (
-                                  <span className="px-2 py-0.5 rounded bg-emerald-500 text-black font-exo font-bold text-[10px]">
+                                  <span className="px-1.5 py-0.5 rounded bg-emerald-500 text-black font-exo font-bold text-[10px]">
                                     Bạn chọn
                                   </span>
                                 )}
                                 {lacksAp && (
-                                  <span className="px-2 py-0.5 rounded bg-slate-700 text-gray-300 font-exo text-[10px]">
+                                  <span className="px-1.5 py-0.5 rounded bg-slate-700 text-gray-300 font-exo text-[10px]">
                                     Thiếu AP
                                   </span>
                                 )}
                               </div>
                             </div>
 
-                            <div className="flex flex-wrap gap-1.5 text-[11px] font-exo font-bold">
-                              <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300">
-                                {sk.apCost === 0 ? '0 AP (Miễn phí)' : `${sk.apCost} AP`}
+                            <div className="flex flex-wrap gap-1 text-[10px] font-exo font-bold">
+                              <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300">
+                                {sk.apCost === 0 ? '0 AP' : `${sk.apCost} AP`}
                               </span>
                               {sk.attackPower > 0 && (
-                                <span className="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300">
-                                  Sát thương {sk.attackPower}
+                                <span className="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300">
+                                  ST {sk.attackPower}
                                 </span>
                               )}
                               {sk.defensePower > 0 && (
-                                <span className="px-2 py-0.5 rounded bg-blue-500/20 text-blue-300">
+                                <span className="px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300">
                                   Chặn {sk.defensePower}
                                 </span>
                               )}
                               {sk.xuyenGiap > 0 && (
-                                <span className="px-2 py-0.5 rounded bg-purple-500/20 text-purple-300">
-                                  Xuyên giáp {sk.xuyenGiap}
+                                <span className="px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300">
+                                  Xuyên {sk.xuyenGiap}
                                 </span>
                               )}
                               {sk.phanDon > 0 && (
-                                <span className="px-2 py-0.5 rounded bg-orange-500/20 text-orange-300">
-                                  Phản đòn {sk.phanDon}
+                                <span className="px-1.5 py-0.5 rounded bg-orange-500/20 text-orange-300">
+                                  Phản {sk.phanDon}
                                 </span>
                               )}
                               {sk.hoiMau > 0 && (
-                                <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">
-                                  Hồi {sk.hoiMau} HP
+                                <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300">
+                                  +{sk.hoiMau} HP
                                 </span>
                               )}
                             </div>
 
-                            <p className="text-xs font-exo text-gray-400">{sk.moTa}</p>
+                            <p className="text-[11px] font-exo text-gray-400 leading-snug">{sk.moTa}</p>
 
                             <div className="flex items-center gap-2">
                               <div className="flex-1 h-1.5 rounded-full bg-slate-800 overflow-hidden">
                                 <div style={{ width: `${pct}%` }} className="h-full bg-emerald-400 transition-all" />
                               </div>
-                              <span className="text-[11px] font-orbitron text-gray-300">{vCount} phiếu</span>
+                              <span className="text-[10px] font-orbitron text-gray-300">{vCount} phiếu</span>
                             </div>
                           </button>
                         );
@@ -1905,7 +2072,6 @@ const LanKahootModal = ({
                 })}
               </div>
 
-              {/* THẺ ĐẶC BIỆT THỨ 5: 🎲 XÚC XẮC GAMBLING (CƯỢC TẤT TAY TOÀN BỘ AP HIỆN TẠI!) */}
               {(() => {
                 const gambleSk = (battleVoteInit.skills || []).find((s) => s.isGambling);
                 if (!gambleSk) return null;
@@ -1922,24 +2088,24 @@ const LanKahootModal = ({
                     type="button"
                     disabled={lacksAp}
                     onClick={() => handleVoteSkill(gambleSk.maSkill)}
-                    className={`w-full text-left p-4 rounded-3xl border-2 transition-all space-y-2 ${
+                    className={`w-full text-left p-3 rounded-2xl border-2 transition-all space-y-1.5 ${
                       lacksAp
                         ? 'bg-slate-900/50 border-slate-800 opacity-50 cursor-not-allowed'
                         : isMine
-                        ? 'bg-gradient-to-r from-amber-950/70 via-purple-950/70 to-amber-950/70 border-amber-300 shadow-[0_0_25px_rgba(251,191,36,0.45)]'
+                        ? 'bg-gradient-to-r from-amber-950/70 via-purple-950/70 to-amber-950/70 border-amber-300 shadow-[0_0_20px_rgba(251,191,36,0.4)]'
                         : 'bg-gradient-to-r from-amber-950/40 via-[#131830] to-purple-950/40 border-amber-400/70 hover:border-amber-300'
                     }`}
                   >
                     <div className="flex items-center justify-between flex-wrap gap-2">
                       <div className="flex items-center gap-2">
-                        <span className="text-2xl">🎲🎲🎲</span>
-                        <span className="font-orbitron font-black text-sm md:text-base text-amber-300">
+                        <span className="text-xl">🎲🎲🎲</span>
+                        <span className="font-orbitron font-black text-xs md:text-sm text-amber-300">
                           XÚC XẮC ĐỊNH MỆNH — GAMBLING TẤT TAY AP!
                         </span>
                       </div>
 
                       <div className="flex items-center gap-1.5">
-                        <span className="px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 font-orbitron font-black text-[10px]">
+                        <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 font-orbitron font-black text-[10px]">
                           {lacksAp ? `CẦN ≥ ${minReq} AP` : `CƯỢC HẾT ${skillVoteProg.ap} AP`}
                         </span>
                         {isLeading && (
@@ -1955,15 +2121,15 @@ const LanKahootModal = ({
                       </div>
                     </div>
 
-                    <p className="text-xs font-exo text-gray-200">
-                      Tung <strong>3 viên xúc xắc bí ẩn</strong> dốc sạch toàn bộ AP hiện có — Đòn đánh bất định không con A.I nào đoán trước được, vận mệnh hoàn toàn nằm ở 3 mặt xúc xắc!
+                    <p className="text-[11px] font-exo text-gray-200">
+                      Tung 3 viên xúc xắc bí ẩn dốc sạch toàn bộ AP hiện có — sát thương bất định không con A.I nào đoán trước được!
                     </p>
 
                     <div className="flex items-center gap-2">
                       <div className="flex-1 h-1.5 rounded-full bg-slate-800 overflow-hidden">
                         <div style={{ width: `${pct}%` }} className="h-full bg-amber-400 transition-all" />
                       </div>
-                      <span className="text-[11px] font-orbitron text-amber-200">{vCount} phiếu</span>
+                      <span className="text-[10px] font-orbitron text-amber-200">{vCount} phiếu</span>
                     </div>
                   </button>
                 );
@@ -1971,214 +2137,114 @@ const LanKahootModal = ({
             </div>
           )}
 
-          {/* MÀN HÌNH ĐIỆN THOẠI KHI CHIẾU KẾT QUẢ GIAO TRANH + XÚC XẮC */}
-          {role === 'player' && stage === 'battle_result' && battleResult && (
-            <div className="max-w-lg mx-auto bg-[#11192c] border-2 border-amber-400/60 rounded-2xl p-6 text-center space-y-3 animate-fade-in-up">
-              {(() => {
-                const mySide = myTeam === 'B' ? battleResult.teamB : battleResult.teamA;
-                return (
-                  <>
-                    {mySide?.diceResult ? (
-                      <div className="space-y-1">
-                        <div className="text-xs font-orbitron text-amber-300 uppercase">
-                          🎲 KẾT QUẢ 3 XÚC XẮC CỦA ĐỘI BẠN (CƯỢC {mySide.apSpent} AP)
+          {stage === 'battle_result' && battleResult && (
+            <div className="flex-1 min-h-0 flex items-center justify-center">
+              <div className="max-w-lg w-full bg-[#11192c] border-2 border-amber-400/60 rounded-2xl p-5 text-center space-y-2.5">
+                {(() => {
+                  const mySide = myTeam === 'B' ? battleResult.teamB : battleResult.teamA;
+                  return (
+                    <>
+                      {mySide?.diceResult ? (
+                        <div className="space-y-1">
+                          <div className="text-xs font-orbitron text-amber-300 uppercase">
+                            🎲 KẾT QUẢ 3 XÚC XẮC CỦA ĐỘI BẠN (CƯỢC {mySide.apSpent} AP)
+                          </div>
+                          <div className="flex justify-center gap-3 text-3xl text-amber-300 py-1">
+                            {mySide.diceResult.dice.map((d, i) => (
+                              <span key={i} className="px-2.5 py-1 rounded-xl bg-slate-900 border border-amber-400">
+                                {DICE_FACES[(d - 1) % 6]}
+                              </span>
+                            ))}
+                          </div>
                         </div>
-                        <div className="flex justify-center gap-3 text-4xl text-amber-300 py-1">
-                          {mySide.diceResult.dice.map((d, i) => (
-                            <span key={i} className="px-3 py-1 rounded-xl bg-slate-900 border border-amber-400">
-                              {DICE_FACES[(d - 1) % 6]}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="text-4xl">{battleResult.bossDefeated ? '💀🎉' : '🦖⚔️'}</div>
-                    )}
+                      ) : (
+                        <div className="text-3xl">{battleResult.bossDefeated ? '💀🎉' : '🦖⚔️'}</div>
+                      )}
 
-                    <h4 className="font-orbitron font-black text-xl text-amber-300">
-                      {battleResult.bossDefeated
-                        ? `PHE ${battleResult.killWinner} ĐÃ KẾT LIỄU ${battleResult.bossBefore?.name}!`
-                        : `GIAO TRANH VỚI ${battleResult.bossBefore?.name}`}
-                    </h4>
+                      <h4 className="font-orbitron font-black text-lg text-amber-300">
+                        {battleResult.bossDefeated
+                          ? `PHE ${battleResult.killWinner} ĐÃ KẾT LIỄU ${battleResult.bossBefore?.name}!`
+                          : `GIAO TRANH VỚI ${battleResult.bossBefore?.name}`}
+                      </h4>
 
-                    <p className="font-exo text-sm text-white">
-                      Đội bạn gây <strong className="text-amber-300">{mySide?.damageToBoss || 0} DMG</strong> lên Boss ·{' '}
-                      Tổng quái đã hạ: <strong className="text-emerald-300">💀 {mySide?.kills || 0}</strong>
-                    </p>
-
-                    {battleResult.marchToNextBoss && battleResult.nextBoss && (
-                      <p className="text-xs font-exo text-emerald-300 bg-emerald-950/40 border border-emerald-400/40 rounded-xl p-2.5">
-                        👣 Hai chiến thần đang lắc người tiến sang Ô #{battleResult.nextBoss.tileIndex}:{' '}
-                        <strong>{battleResult.nextBoss.icon} {battleResult.nextBoss.name} (IQ {battleResult.nextBoss.iqLevel}%)</strong>!
+                      <p className="font-exo text-sm text-white">
+                        Đội bạn gây <strong className="text-amber-300">{mySide?.damageToBoss || 0} DMG</strong> lên Boss ·{' '}
+                        Tổng quái đã hạ: <strong className="text-emerald-300">💀 {mySide?.kills || 0}</strong>
                       </p>
-                    )}
-                  </>
-                );
-              })()}
+
+                      {battleResult.marchToNextBoss && battleResult.nextBoss && (
+                        <p className="text-xs font-exo text-emerald-300 bg-emerald-950/40 border border-emerald-400/40 rounded-xl p-2">
+                          👣 Hai chiến thần đang tiến sang Ô #{battleResult.nextBoss.tileIndex}:{' '}
+                          <strong>{battleResult.nextBoss.icon} {battleResult.nextBoss.name} (IQ {battleResult.nextBoss.iqLevel}%)</strong>!
+                        </p>
+                      )}
+                    </>
+                  );
+                })()}
+              </div>
             </div>
           )}
         </div>
       )}
 
-      {/* =================================================================== */}
-      {/* MÀN VINH DANH CHUNG CUỘC — ĐỘI HẠ GỤC ĐƯỢC NHIỀU SINH VẬT A.I NHẤT! */}
-      {/* =================================================================== */}
-      {stage === 'finished' && finishSummary && (
-        <div className="flex-1 w-full max-w-5xl mx-auto p-4 md:p-6 space-y-5 animate-fade-in-up">
-          {role === 'host' && (
-            <Suspense fallback={<div className="h-72 rounded-2xl bg-slate-900 animate-pulse" />}>
-              <LanBattleArena3D
-                creatureA={
-                  finishSummary.teamA
-                    ? {
-                        maDaiDien: finishSummary.teamA.creatureId,
-                        creatureId: finishSummary.teamA.creatureId,
-                        tenDaiDien: finishSummary.teamA.creatureName,
-                        bieuTuong: finishSummary.teamA.creatureIcon,
-                        modelUrl: finishSummary.teamA.modelUrl,
-                        archetype: finishSummary.teamA.archetype
-                      }
-                    : arenaCreatureA
-                }
-                creatureB={
-                  finishSummary.teamB
-                    ? {
-                        maDaiDien: finishSummary.teamB.creatureId,
-                        creatureId: finishSummary.teamB.creatureId,
-                        tenDaiDien: finishSummary.teamB.creatureName,
-                        bieuTuong: finishSummary.teamB.creatureIcon,
-                        modelUrl: finishSummary.teamB.modelUrl,
-                        archetype: finishSummary.teamB.archetype
-                      }
-                    : arenaCreatureB
-                }
-                winnerTeam={finishSummary.winnerTeam}
-                isForfeit={Boolean(finishSummary.forfeit)}
-                heightClass="h-[250px] md:h-[300px]"
-              />
-            </Suspense>
-          )}
-
-          <div
-            className={`rounded-3xl p-6 md:p-8 border-2 text-center space-y-3 shadow-2xl ${
-              finishSummary.forfeit
-                ? 'bg-gradient-to-br from-amber-950/70 via-[#11192c] to-emerald-950/70 border-amber-400'
-                : 'bg-[#11192c] border-yellow-400'
-            }`}
-          >
-            <div className="inline-block px-4 py-1 rounded-full bg-yellow-400/20 border border-yellow-300 font-orbitron font-bold text-xs text-yellow-300 uppercase">
-              {finishSummary.forfeit
-                ? '🏳️ XỬ THẮNG DO ĐỐI PHƯƠNG BỎ CUỘC GIỮA CHỪNG'
-                : '🏆 BẢNG VINH DANH THỢ SĂN QUÁI THÚ A.I CHUNG CUỘC'}
-            </div>
-
-            <h3 className="font-orbitron font-black text-2xl md:text-4xl text-white">
-              {finishSummary.winnerTeam
-                ? `👑 PHE ${finishSummary.winnerTeam} VÔ ĐỊCH HÀNH TRÌNH!`
-                : finishSummary.aborted
-                ? '⚠️ TRẬN ĐẤU ĐÃ DỪNG'
-                : '🤝 HAI ĐỘI ĐỒNG HẠNG KỶ LỤC!'}
-            </h3>
-
-            <p className="font-exo text-sm md:text-base text-emerald-200 max-w-2xl mx-auto">
-              {finishSummary.reason}
-            </p>
-
-            {role === 'player' && finishSummary.didMyTeamWin !== null && (
-              <div
-                className={`inline-block px-5 py-2 rounded-2xl font-orbitron font-bold text-sm ${
-                  finishSummary.didMyTeamWin
-                    ? 'bg-emerald-500 text-slate-950'
-                    : 'bg-rose-500/30 border border-rose-400 text-rose-200'
-                }`}
-              >
-                {finishSummary.didMyTeamWin
-                  ? '🌟 ĐỘI CỦA BẠN HẠ GỤC NHIỀU QUÁI THÚ NHẤT!'
-                  : '💪 HÀNH TRÌNH QUẢ CẢM — HẸN PHỤC THÙ VÁN SAU!'}
-              </div>
-            )}
-
-            {/* Thống kê Chiến công Hạ gục Sinh vật của Phe A & Phe B */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 text-left">
-              {[
-                { key: 'A', data: finishSummary.teamA, border: 'border-[#ff6b6b]' },
-                { key: 'B', data: finishSummary.teamB, border: 'border-[#5271ff]' }
-              ].map((t) => (
-                <div key={t.key} className={`p-4 rounded-2xl bg-[#090e1a] border-l-4 ${t.border} space-y-2`}>
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="font-orbitron font-bold text-base text-white">
-                        {t.key === 'A' ? '🔴 Phe A' : '🔵 Phe B'} · {t.data?.creatureIcon} {t.data?.creatureName}
-                      </p>
-                      <p className="font-exo text-xs text-gray-400">
-                        Tổng sát thương: <strong className="text-amber-300">{t.data?.totalDamageDealt ?? 0} DMG</strong> ·{' '}
-                        Điểm câu hỏi: <strong className="text-neonCyan">{t.data?.score ?? 0}</strong>
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <span className="block font-orbitron font-black text-2xl text-emerald-300">
-                        💀 {t.data?.kills ?? 0}
-                      </span>
-                      <span className="text-[10px] font-exo text-gray-400">Sinh vật hạ gục</span>
-                    </div>
-                  </div>
-
-                  {t.data?.defeatedMonsters?.length > 0 && (
-                    <div className="flex flex-wrap gap-1 pt-1 border-t border-slate-800">
-                      {t.data.defeatedMonsters.map((m) => (
-                        <span
-                          key={m.tileIndex}
-                          className="px-2 py-0.5 rounded-md bg-slate-800 text-[11px] font-exo text-gray-200"
-                        >
-                          #{m.tileIndex} {m.icon} {m.name}
-                        </span>
-                      ))}
-                    </div>
-                  )}
+      {role === 'player' && stage === 'finished' && finishSummary && (
+        <div className="flex-1 min-h-0 w-full max-w-5xl mx-auto px-4 py-3 grid grid-cols-1 lg:grid-cols-12 gap-3">
+          <div className="lg:col-span-7 min-h-0 bg-[#11192c] border-2 border-yellow-400 rounded-2xl p-5 flex flex-col justify-between gap-3">
+            <div className="space-y-2">
+              <span className="inline-block px-3 py-0.5 rounded-full bg-yellow-400/20 border border-yellow-300 font-orbitron font-bold text-[10px] text-yellow-300 uppercase">
+                {finishSummary.forfeit ? '🏳️ XỬ THẮNG DO BỎ CUỘC' : '🏆 KẾT QUẢ CHUNG CUỘC'}
+              </span>
+              <h3 className="font-orbitron font-black text-2xl text-white">
+                {finishSummary.winnerTeam
+                  ? `👑 PHE ${finishSummary.winnerTeam} VÔ ĐỊCH!`
+                  : '🤝 HAI ĐỘI ĐỒNG HẠNG!'}
+              </h3>
+              <p className="font-exo text-xs text-emerald-200">{finishSummary.reason}</p>
+              {finishSummary.didMyTeamWin !== null && (
+                <div
+                  className={`inline-block px-4 py-1.5 rounded-xl font-orbitron font-bold text-xs ${
+                    finishSummary.didMyTeamWin
+                      ? 'bg-emerald-500 text-slate-950'
+                      : 'bg-rose-500/30 border border-rose-400 text-rose-200'
+                  }`}
+                >
+                  {finishSummary.didMyTeamWin
+                    ? '🌟 ĐỘI CỦA BẠN HẠ GỤC NHIỀU QUÁI THÚ NHẤT!'
+                    : '💪 HÀNH TRÌNH QUẢ CẢM — HẸN PHỤC THÙ VÁN SAU!'}
                 </div>
-              ))}
+              )}
             </div>
-          </div>
 
-          {finishSummary.leaderboard?.length > 0 && (
-            <div className="bg-[#11192c] border border-slate-800 rounded-2xl p-5 space-y-2.5">
-              <h4 className="font-orbitron font-bold text-sm text-neonCyan uppercase">
-                🏅 Bảng Xếp Hạng Cá Nhân Trả Lời Xuất Sắc
-              </h4>
-              <div className="max-h-52 overflow-y-auto space-y-2 pr-1">
-                {finishSummary.leaderboard.map((item) => (
-                  <div
-                    key={item.id}
-                    className="flex items-center justify-between px-4 py-2 rounded-xl bg-[#090e1a] border border-slate-800 text-sm"
-                  >
-                    <span className="font-exo font-bold text-white">
-                      #{item.rank} {item.avatar} {item.nickname}{' '}
-                      <span className={item.team === 'A' ? 'text-[#ff6b6b]' : 'text-[#7aa2ff]'}>
-                        [Phe {item.team}]
-                      </span>
-                      {item.departed && (
-                        <span className="ml-2 text-xs text-rose-400">(Đã rời giữa chừng)</span>
-                      )}
-                    </span>
-                    <span className="font-orbitron font-bold text-neonCyan">
-                      {item.score} đ ({item.correctCount} đúng)
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <div className="text-center pb-4">
             <button
               onClick={() => {
                 evolifeSfx.click();
                 resetToJoinHome('');
               }}
-              className="px-8 py-3 rounded-2xl bg-neonCyan hover:bg-white text-slate-950 font-orbitron font-extrabold transition-all"
+              className="w-full py-2.5 rounded-xl bg-neonCyan hover:bg-white text-slate-950 font-orbitron font-extrabold text-xs transition-all shrink-0"
             >
-              {role === 'host' ? '🔄 MỞ HÀNH TRÌNH MỚI' : '🏠 VỀ MÀN HÌNH NHẬP PIN'}
+              🏠 VỀ MÀN HÌNH NHẬP PIN
             </button>
+          </div>
+
+          <div className="lg:col-span-5 min-h-0 bg-[#11192c] border border-slate-800 rounded-2xl p-4 flex flex-col">
+            <h4 className="font-orbitron font-bold text-xs text-neonCyan uppercase mb-2 shrink-0">
+              🏅 Bảng Xếp Hạng Cá Nhân ({finishSummary.leaderboard?.length || 0})
+            </h4>
+            <div className="flex-1 min-h-0 overflow-y-auto space-y-1.5 pr-1.5">
+              {(finishSummary.leaderboard || []).map((item) => (
+                <div
+                  key={item.id}
+                  className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-[#090e1a] border border-slate-800 text-xs"
+                >
+                  <span className="font-exo font-bold text-white truncate pr-2">
+                    #{item.rank} {item.avatar} {item.nickname} [Phe {item.team}]
+                  </span>
+                  <span className="font-orbitron font-bold text-neonCyan whitespace-nowrap">
+                    {item.score} đ
+                  </span>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       )}

@@ -199,11 +199,10 @@ class EvoLifeSoundEngine {
     this._tone(784, 0.18, 'sine', 0.15, 0.52);
   }
 
-  // Nhịp chân bước lắc lư tiến sang ô bàn cờ tiếp theo
+  // Tiếng đáp một bước quân cờ xuống mặt ô bàn cờ
   marchStep() {
-    [220, 277, 246, 330].forEach((f, i) => {
-      this._tone(f, 0.1, 'triangle', 0.1, i * 0.24, f * 0.8);
-    });
+    this._tone(185, 0.075, 'triangle', 0.13, 0, 92);
+    this._tone(340, 0.035, 'sine', 0.06, 0.008, 220);
   }
 
   attack(creatureId = null) {

@@ -1,22 +1,22 @@
 {
-  "matchesLearned": 1,
-  "totalObservations": 19,
+  "matchesLearned": 6,
+  "totalObservations": 198,
   "globalMarkov": {
     "canSpecial": {
-      "SPECIAL": 8,
-      "ATTACK": 14,
-      "DEFEND": 1,
-      "GAMBLE": 3
+      "SPECIAL": 190,
+      "ATTACK": 22,
+      "DEFEND": 67,
+      "GAMBLE": 30
     },
     "lowHpNoAp": {
       "SPECIAL": 0,
-      "ATTACK": 3,
-      "DEFEND": 3,
+      "ATTACK": 38,
+      "DEFEND": 10,
       "GAMBLE": 0
     },
     "normal": {
       "SPECIAL": 0,
-      "ATTACK": 18,
+      "ATTACK": 51,
       "DEFEND": 1,
       "GAMBLE": 0
     }
@@ -24,36 +24,41 @@
   "qTable": {
     "LOW_SPEC_THREAT|PLAYER_HEALTHY|BOSS_CHARGING": {
       "NORMAL_STRIKE": 2.74,
-      "FORTIFY_GUARD": 3.88,
+      "FORTIFY_GUARD": 9.963,
       "BOSS_SPECIAL": 4
     },
     "HIGH_SPEC_THREAT|PLAYER_HEALTHY|BOSS_READY": {
-      "NORMAL_STRIKE": 5,
-      "FORTIFY_GUARD": 12.957,
-      "BOSS_SPECIAL": 4
+      "NORMAL_STRIKE": 2.683,
+      "FORTIFY_GUARD": 20.448,
+      "BOSS_SPECIAL": 16.77
     },
     "LOW_SPEC_THREAT|PLAYER_WEAK|BOSS_READY": {
-      "NORMAL_STRIKE": 5,
+      "NORMAL_STRIKE": 6.845,
       "FORTIFY_GUARD": 6.882,
-      "BOSS_SPECIAL": 21.239
+      "BOSS_SPECIAL": 36.473
     },
     "HIGH_SPEC_THREAT|PLAYER_HEALTHY|BOSS_CHARGING": {
-      "NORMAL_STRIKE": 5,
-      "FORTIFY_GUARD": 13.686,
+      "NORMAL_STRIKE": 0,
+      "FORTIFY_GUARD": 16.523,
       "BOSS_SPECIAL": 4
     },
     "HIGH_SPEC_THREAT|PLAYER_WEAK|BOSS_CHARGING": {
-      "NORMAL_STRIKE": 5,
-      "FORTIFY_GUARD": 10.875,
+      "NORMAL_STRIKE": 6.038,
+      "FORTIFY_GUARD": 19.897,
       "BOSS_SPECIAL": 4
     },
     "HIGH_SPEC_THREAT|PLAYER_WEAK|BOSS_READY": {
-      "NORMAL_STRIKE": 4.824,
-      "FORTIFY_GUARD": 9.5,
-      "BOSS_SPECIAL": 14.128
+      "NORMAL_STRIKE": 5.721,
+      "FORTIFY_GUARD": 4.93,
+      "BOSS_SPECIAL": 48.323
     },
     "LOW_SPEC_THREAT|PLAYER_HEALTHY|BOSS_READY": {
-      "NORMAL_STRIKE": 4.092,
+      "NORMAL_STRIKE": 2.42,
+      "FORTIFY_GUARD": 5.846,
+      "BOSS_SPECIAL": 4
+    },
+    "LOW_SPEC_THREAT|PLAYER_WEAK|BOSS_CHARGING": {
+      "NORMAL_STRIKE": 3.092,
       "FORTIFY_GUARD": 3,
       "BOSS_SPECIAL": 4
     }

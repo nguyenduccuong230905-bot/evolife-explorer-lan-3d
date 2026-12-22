@@ -59,8 +59,20 @@ import App from './App.jsx'
  *    - StrictMode bọc quanh App để bật chế độ kiểm tra nghiêm ngặt
  *    - <App /> là cú pháp JSX, tương đương với gọi React.createElement(App)
  */
-createRoot(document.getElementById('root')).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+const root = createRoot(document.getElementById('root'))
+
+if (import.meta.env.DEV && new URLSearchParams(window.location.search).get('arenaLab') === '1') {
+  import('./dev/ArenaLab.jsx').then(({ default: ArenaLab }) => {
+    root.render(
+      <StrictMode>
+        <ArenaLab />
+      </StrictMode>,
+    )
+  })
+} else {
+  root.render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  )
+}

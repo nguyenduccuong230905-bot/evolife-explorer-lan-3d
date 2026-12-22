@@ -1143,6 +1143,7 @@ export default function ArenaLab() {
               { phase: 'windup', u: 0.92, label: 'windup' },
               { phase: 'strike', u: 0.85, label: 'strike' },
               { phase: 'contact', u: 0, label: 'contact' },
+              { phase: 'contact_2', u: 0, label: 'contact_2' },
               { phase: 'recoil', u: 0.45, label: 'recoil' }
             ].map((p) => (
               <button

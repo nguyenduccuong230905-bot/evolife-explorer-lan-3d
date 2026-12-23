@@ -64,6 +64,12 @@ const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
 const easeOutQuad = (t) => 1 - (1 - t) * (1 - t);
 const easeInOutSine = (t) => -(Math.cos(Math.PI * t) - 1) / 2;
 
+function lerpYaw(a, b, t) {
+  let diff = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
+  if (diff < -Math.PI) diff += Math.PI * 2;
+  return a + diff * t;
+}
+
 function computeVerticalFovDeg(aspect) {
   const safeAspect = Math.max(0.65, aspect || 1.77);
   const hRad = THREE.MathUtils.degToRad(TARGET_HFOV_DEG);
@@ -1073,9 +1079,13 @@ const LanBattleArena3D = ({
       }
       if (mode === 'closeupBoss') {
         const p = slots.BOSS.basePos;
+        const bossH = slots.BOSS.modelHeight || 1.2;
+        const bossFront = slots.BOSS.combatFrontZ || 1.4;
+        const camZDist = Math.max(4.1, bossFront + 2.55);
+        const camY = Math.max(2.2, Math.min(3.55, bossH * 0.88 + 0.8));
         return {
-          pos: new THREE.Vector3(p.x + 1.45, 2.25, p.z + 4.1),
-          look: new THREE.Vector3(p.x, Math.max(0.65, (slots.BOSS.modelHeight || 1.2) * 0.62), p.z)
+          pos: new THREE.Vector3(p.x + 1.5, camY, p.z + camZDist),
+          look: new THREE.Vector3(p.x, Math.max(0.65, bossH * 0.58), p.z + bossFront * 0.25)
         };
       }
       if (mode === 'winA' || mode === 'winB') {
@@ -1323,11 +1333,16 @@ const LanBattleArena3D = ({
       const atkSlot = slots[action.actor];
       const res = action.result || {};
 
+      const anyConnected = targetKeys.some((tk) => {
+        const pt = (action.perTargetResults && action.perTargetResults[tk]) || res;
+        return (pt.damage || 0) > 0 || (pt.blocked || 0) > 0;
+      });
+
       camState.dimTarget = 0;
       camState.nudgeAmount = 0;
       camState.nudgeActor = null;
-      timelineState.hitStopRemainingMs = res.miss ? 0 : hitStopMs;
-      camState.shake = res.miss ? 0 : shake + (res.crit ? 0.03 : 0);
+      timelineState.hitStopRemainingMs = anyConnected ? hitStopMs : 0;
+      camState.shake = anyConnected ? shake + (res.crit ? 0.03 : 0) : 0;
 
       for (const tk of targetKeys) {
         const ts = slots[tk];
@@ -1383,7 +1398,8 @@ const LanBattleArena3D = ({
         }
       }
 
-      if (showPopups) {
+      if (showPopups && (!state || !state.actorSelfPopupsShown)) {
+        if (state) state.actorSelfPopupsShown = true;
         if (res.healed > 0) {
           evolifeSfx.heal();
           pushPopup(action.actor, `+${res.healed}`, '', ARENA_COLORS.HEAL, false);
@@ -2321,7 +2337,7 @@ const LanBattleArena3D = ({
           if (baseStyle === 'tail') {
             const spinT = Math.min(1, elapsedMs / 300);
             atkSlot.spinY = THREE.MathUtils.lerp(state.returnStartSpinY || 0, 0, easeOutQuad(spinT));
-            atkSlot.yawOverride = THREE.MathUtils.lerp(
+            atkSlot.yawOverride = lerpYaw(
               state.returnStartYaw,
               atkSlot.facingYaw,
               easeOutQuad(spinT)
@@ -2349,12 +2365,21 @@ const LanBattleArena3D = ({
     };
 
     // ========================================================================
-    // MỤC 4: BẢY CHIÊU SPECIAL (650 ms gồng chung + 7 hoạt cảnh riêng 2.3–2.5 s)
+    // MỤC 4 & 5: BẢY CHIÊU SPECIAL (650 ms gồng người chơi / 800 ms gồng Boss;
+    // khi Boss dùng tuyệt kỹ thì đánh Phe A trước rồi 150 ms sau đánh Phe B)
     // ========================================================================
     const createSpecialPhases = (action) => {
       const atkSlot = slots[action.actor];
       const targetKeys = action.targets || ['BOSS'];
+      const isMulti = targetKeys.length > 1;
+      const firstTargets = isMulti ? [targetKeys[0]] : targetKeys;
+      const secondTargets = isMulti ? [targetKeys[1]] : targetKeys;
       const res = action.result || {};
+      const perFirst = (isMulti && action.perTargetResults?.[firstTargets[0]]) || res;
+      const perSecond = (isMulti && action.perTargetResults?.[secondTargets[0]]) || res;
+      const missFirst = (perFirst.damage || 0) === 0 && (perFirst.blocked || 0) === 0;
+      const missSecond = (perSecond.damage || 0) === 0 && (perSecond.blocked || 0) === 0;
+
       const isBossUlt = action.kind === 'boss_special';
       const spType =
         action.animType && action.animType.startsWith('jpb_')
@@ -2369,20 +2394,27 @@ const LanBattleArena3D = ({
         sideVec: new THREE.Vector3(1, 0, 0),
         swingSign: action.actor === 'B' ? -1 : 1,
         contactOffset: new THREE.Vector3(),
+        contactOffsetA: new THREE.Vector3(),
+        contactOffsetB: new THREE.Vector3(),
         clawContactOffset: new THREE.Vector3(),
+        clawContactOffsetB: new THREE.Vector3(),
         headContactOffset: new THREE.Vector3(),
+        headContactOffsetB: new THREE.Vector3(),
         approachDest: new THREE.Vector3(),
         windupOffset: new THREE.Vector3(),
         lungePeakOffset: new THREE.Vector3(),
         returnFromOffset: new THREE.Vector3(),
         attackerYaw: atkSlot.facingYaw,
+        yawA: atkSlot.facingYaw,
+        yawB: atkSlot.facingYaw,
         chargeRoarFired: false,
+        actorSelfPopupsShown: false,
         trailStep: 0,
         breachSplashFired: false,
         getImpactPos: null
       };
 
-      const orientCombatants = (g) => {
+      const orientCombatants = (g, weaponPart = 'weapon_head', overlap = 0.09) => {
         state.dir.copy(g.dir);
         state.negDir.copy(g.negDir);
         state.sideVec.copy(g.sideVec);
@@ -2391,6 +2423,21 @@ const LanBattleArena3D = ({
         state.getImpactPos = g.getImpactPos;
         state.attackerYaw = g.attackerYaw;
         atkSlot.yawOverride = g.attackerYaw;
+
+        if (isMulti) {
+          const gA = computeStrikeGeometry(atkSlot, firstTargets, weaponPart, overlap);
+          const gB = computeStrikeGeometry(atkSlot, secondTargets, weaponPart, overlap);
+          state.contactOffsetA.copy(gA.contactOffset);
+          state.contactOffsetB.copy(gB.contactOffset);
+          state.yawA = gA.attackerYaw;
+          state.yawB = gB.attackerYaw;
+        } else {
+          state.contactOffsetA.copy(g.contactOffset);
+          state.contactOffsetB.copy(g.contactOffset);
+          state.yawA = g.attackerYaw;
+          state.yawB = g.attackerYaw;
+        }
+
         for (const tk of targetKeys) {
           const ts = slots[tk];
           if (!ts) continue;
@@ -2399,7 +2446,23 @@ const LanBattleArena3D = ({
         }
       };
 
-      const makeStandardRecoil = (ms, pushDist, tiltDeg) => ({
+      const applySingleTargetRecoil = (tk, pushDist, tiltDeg, curve) => {
+        const ts = slots[tk];
+        if (!ts) return;
+        const perTarget = (action.perTargetResults && action.perTargetResults[tk]) || res;
+        if ((perTarget.damage || 0) === 0) return;
+        const effPush = (perTarget.blocked || 0) > 0 ? pushDist * 0.5 : pushDist;
+        ts.lungeOffset.copy(state.dir).multiplyScalar(effPush * curve);
+        if (perTarget.stun) {
+          ts.rollZ = THREE.MathUtils.degToRad(15) * Math.sin(curve * Math.PI * 2);
+        } else {
+          const tiltRad = THREE.MathUtils.degToRad(tiltDeg);
+          ts.pitchX = -tiltRad * curve;
+          ts.rollZ = tiltRad * 0.55 * curve;
+        }
+      };
+
+      const makeStandardRecoil = (ms, pushDist, tiltDeg, recoilTargets = targetKeys) => ({
         name: 'recoil',
         ms,
         hitStopMs: 0,
@@ -2414,20 +2477,8 @@ const LanBattleArena3D = ({
           atkSlot.hopY = THREE.MathUtils.lerp(atkSlot.hopY, 0, easeOutQuad(u));
 
           const curve = Math.sin(easeOutQuad(u) * Math.PI);
-          const tiltRad = THREE.MathUtils.degToRad(tiltDeg);
-          for (const tk of targetKeys) {
-            const ts = slots[tk];
-            if (!ts) continue;
-            const perTarget = (action.perTargetResults && action.perTargetResults[tk]) || res;
-            if ((perTarget.damage || 0) === 0) continue;
-            const effPush = (perTarget.blocked || 0) > 0 ? pushDist * 0.5 : pushDist;
-            ts.lungeOffset.copy(state.dir).multiplyScalar(effPush * curve);
-            if (perTarget.stun) {
-              ts.rollZ = THREE.MathUtils.degToRad(15) * Math.sin(u * Math.PI * 2);
-            } else {
-              ts.pitchX = -tiltRad * curve;
-              ts.rollZ = tiltRad * 0.55 * curve;
-            }
+          for (const tk of recoilTargets) {
+            applySingleTargetRecoil(tk, pushDist, tiltDeg, curve);
           }
         },
         onExit: () => {
@@ -2453,6 +2504,7 @@ const LanBattleArena3D = ({
         compressible: 'move',
         onEnter: () => {
           state.returnFromOffset.copy(atkSlot.lungeOffset);
+          state.returnStartYaw = atkSlot.yawOverride ?? atkSlot.facingYaw;
           switchSlotAnimation(atkSlot, true, 1.45);
           for (const tk of targetKeys) {
             const ts = slots[tk];
@@ -2464,6 +2516,7 @@ const LanBattleArena3D = ({
           atkSlot.lungeOffset.copy(state.returnFromOffset).multiplyScalar(1 - e);
           atkSlot.hopY = Math.abs(Math.sin(u * Math.PI * 2)) * 0.14;
           atkSlot.pitchX = THREE.MathUtils.lerp(atkSlot.pitchX, 0, e);
+          atkSlot.yawOverride = lerpYaw(state.returnStartYaw, atkSlot.facingYaw, Math.min(1, u * 1.8));
         },
         onExit: () => {
           atkSlot.lungeOffset.set(0, 0, 0);
@@ -2485,26 +2538,34 @@ const LanBattleArena3D = ({
       ];
 
       if (spType === 'jpb_spino_special') {
-        // 2. jpb_spino_special (Cuồng Nộ Đầm Lầy): claw, claw, bite – 3 contact cách nhau 120 ms;
-        //    6 giọt nước màu xám xanh nhạt; hit-stop 60 / 60 / 110 ms; rung 0.06 / 0.06 / 0.10
+        // 2. jpb_spino_special (Cuồng Nộ Đầm Lầy): claw, claw, bite; 6 giọt nước màu xám xanh nhạt;
+        //    khi Boss dùng: cào 2 nhát Phe A rồi 150ms sau quật sang đớp Phe B
         phases.push({
           name: 'approach',
-          ms: 330,
+          ms: 320,
           hitStopMs: 0,
           compressible: 'move',
           onEnter: () => {
-            const gClaw = computeStrikeGeometry(atkSlot, targetKeys, 'weapon_claw', 0.08);
-            const gHead = computeStrikeGeometry(atkSlot, targetKeys, 'weapon_head', 0.09);
-            orientCombatants(gClaw);
-            state.clawContactOffset.copy(gClaw.contactOffset);
-            state.headContactOffset.copy(gHead.contactOffset);
-            state.approachDest.copy(gClaw.contactOffset).addScaledVector(gClaw.dir, -0.24);
+            const gClawMid = computeStrikeGeometry(atkSlot, targetKeys, 'weapon_claw', 0.08);
+            orientCombatants(gClawMid, 'weapon_claw', 0.08);
+            const gClawA = isMulti
+              ? computeStrikeGeometry(atkSlot, firstTargets, 'weapon_claw', 0.08)
+              : gClawMid;
+            const gHeadEnd = isMulti
+              ? computeStrikeGeometry(atkSlot, secondTargets, 'weapon_head', 0.09)
+              : computeStrikeGeometry(atkSlot, targetKeys, 'weapon_head', 0.09);
+            state.clawContactOffset.copy(gClawA.contactOffset);
+            state.headContactOffset.copy(gHeadEnd.contactOffset);
+            state.yawA = gClawA.attackerYaw;
+            state.yawB = gHeadEnd.attackerYaw;
+            state.approachDest.copy(gClawA.contactOffset).addScaledVector(gClawMid.dir, -0.24);
             switchSlotAnimation(atkSlot, true, 1.7);
           },
           onUpdate: (u) => {
             const e = easeInOutQuad(u);
             atkSlot.lungeOffset.copy(state.approachDest).multiplyScalar(e);
             atkSlot.hopY = Math.abs(Math.sin(u * Math.PI * 2)) * 0.17;
+            atkSlot.yawOverride = lerpYaw(state.attackerYaw, state.yawA, e);
           },
           onExit: () => {
             atkSlot.hopY = 0;
@@ -2513,7 +2574,7 @@ const LanBattleArena3D = ({
 
         phases.push({
           name: 'windup',
-          ms: 170,
+          ms: 165,
           hitStopMs: 0,
           compressible: null,
           onEnter: () => {
@@ -2550,10 +2611,10 @@ const LanBattleArena3D = ({
         phases.push({
           name: 'contact_1',
           ms: 0,
-          hitStopMs: res.miss ? 0 : 60,
+          hitStopMs: missFirst ? 0 : 60,
           compressible: null,
           onEnter: () => {
-            emitContactOutcome(action, targetKeys, state, {
+            emitContactOutcome(action, firstTargets, state, {
               hitStopMs: 60,
               shake: 0.06,
               showPopups: false,
@@ -2580,9 +2641,9 @@ const LanBattleArena3D = ({
             atkSlot.spinY = THREE.MathUtils.lerp(0.28, -0.28, e);
             atkSlot.rollZ = THREE.MathUtils.lerp(0.12, -0.14, e);
             const rock = Math.sin(u * Math.PI);
-            for (const tk of targetKeys) {
+            for (const tk of firstTargets) {
               const ts = slots[tk];
-              if (!ts || res.miss) continue;
+              if (!ts || missFirst) continue;
               ts.rollZ = 0.15 * rock;
               ts.lungeOffset.copy(state.dir).multiplyScalar(0.12 * rock);
             }
@@ -2592,13 +2653,13 @@ const LanBattleArena3D = ({
         phases.push({
           name: 'contact_2',
           ms: 0,
-          hitStopMs: res.miss ? 0 : 60,
+          hitStopMs: missFirst ? 0 : 60,
           compressible: null,
           onEnter: () => {
-            emitContactOutcome(action, targetKeys, state, {
+            emitContactOutcome(action, firstTargets, state, {
               hitStopMs: 60,
               shake: 0.06,
-              showPopups: false,
+              showPopups: isMulti,
               effectFn: (ts, _as, _st, impactPos) => {
                 const ySlash = Math.min(ts.modelHeight * 0.56, Math.max(0.42, atkSlot.modelHeight * 0.62));
                 spawnSlashArcs(impactPos, ARENA_COLORS.NEUTRAL, 0.5, ySlash);
@@ -2611,7 +2672,7 @@ const LanBattleArena3D = ({
 
         phases.push({
           name: 'strike_3',
-          ms: 120,
+          ms: isMulti ? 150 : 120,
           hitStopMs: 0,
           compressible: null,
           onEnter: () => {
@@ -2620,29 +2681,39 @@ const LanBattleArena3D = ({
           onUpdate: (u) => {
             const e = easeOutCubic(u);
             atkSlot.lungeOffset.lerpVectors(state.clawContactOffset, state.headContactOffset, e);
+            atkSlot.yawOverride = lerpYaw(state.yawA, state.yawB, e);
             atkSlot.spinY = THREE.MathUtils.lerp(-0.28, 0, e);
             atkSlot.rollZ = THREE.MathUtils.lerp(-0.14, 0, e);
             atkSlot.pitchX = THREE.MathUtils.lerp(-0.16, 0.24, e);
             atkSlot.jawAngle = THREE.MathUtils.lerp(0.25, 0.6, Math.min(1, u * 1.4));
             atkSlot.squashScale.set(0.97, 1.02, 1.08);
+            if (isMulti) {
+              applySingleTargetRecoil(firstTargets[0], 0.34, 11, Math.sin(u * Math.PI));
+            }
+          },
+          onExit: () => {
+            if (isMulti && slots[firstTargets[0]]) {
+              slots[firstTargets[0]].lungeOffset.set(0, 0, 0);
+              slots[firstTargets[0]].pitchX = 0;
+              slots[firstTargets[0]].rollZ = 0;
+            }
           }
         });
 
         phases.push({
           name: 'contact_3',
           ms: 0,
-          hitStopMs: res.miss ? 0 : 110,
+          hitStopMs: missSecond ? 0 : 110,
           compressible: null,
           onEnter: () => {
             atkSlot.jawSnapFrom = atkSlot.jawAngle;
             atkSlot.jawSnapElapsedMs = 0;
             atkSlot.jawSnapDurMs = 40;
-            emitContactOutcome(action, targetKeys, state, {
+            emitContactOutcome(action, secondTargets, state, {
               hitStopMs: 110,
-              shake: 0.1,
+              shake: isMulti ? 0.12 : 0.1,
               showPopups: true,
               effectFn: (_ts, _as, _st, impactPos) => {
-                // Tổng cộng đủ 6 giọt nước màu xám xanh nhạt (2 + 2 + 2) + 8 hạt bụi (tổng <= 16)
                 spawnParticles(impactPos, ARENA_COLORS.WATER, 2, 3.8);
                 spawnParticles(impactPos, ARENA_COLORS.DUST, 4, 3.6);
               }
@@ -2650,19 +2721,20 @@ const LanBattleArena3D = ({
           }
         });
 
-        phases.push(makeStandardRecoil(210, 0.38, 12));
-        phases.push(makeStandardReturn(400));
+        phases.push(makeStandardRecoil(205, 0.38, 12, secondTargets));
+        phases.push(makeStandardReturn(390));
       } else if (spType === 'jpb_horn_special') {
         // 3. jpb_horn_special (Thiết Giáp Xung Kích / Bão Tuyết Ngà Khổng Lồ):
         //    ram chạy thẳng từ vị trí gốc, 2 bước tăng tốc; mục tiêu bị đẩy 0.6; vệt bụi; stop 120ms; rung 0.12
         phases.push({
           name: 'windup',
-          ms: 300,
+          ms: 290,
           hitStopMs: 0,
           compressible: null,
           onEnter: () => {
             const g = computeStrikeGeometry(atkSlot, targetKeys, 'weapon_head', 0.09);
-            orientCombatants(g);
+            orientCombatants(g, 'weapon_head', 0.09);
+            atkSlot.yawOverride = state.yawA;
             switchSlotAnimation(atkSlot, false, 1.0);
             state.windupOffset.copy(g.dir).multiplyScalar(-0.32);
             state.pawDustStep = 0;
@@ -2691,8 +2763,8 @@ const LanBattleArena3D = ({
         });
 
         phases.push({
-          name: 'strike',
-          ms: 460,
+          name: 'strike_1',
+          ms: 440,
           hitStopMs: 0,
           compressible: null,
           onEnter: () => {
@@ -2701,9 +2773,8 @@ const LanBattleArena3D = ({
             switchSlotAnimation(atkSlot, true, 1.8);
           },
           onUpdate: (u) => {
-            // 2 bước tăng tốc từ vị trí gốc tới thẳng contactOffset
             const accel = Math.pow(u, 1.72);
-            atkSlot.lungeOffset.lerpVectors(state.windupOffset, state.contactOffset, accel);
+            atkSlot.lungeOffset.lerpVectors(state.windupOffset, state.contactOffsetA, accel);
             const stepFreq = u < 0.52 ? u / 0.52 : 1 + (u - 0.52) / 0.48;
             atkSlot.hopY = Math.abs(Math.sin(stepFreq * Math.PI)) * (u < 0.52 ? 0.14 : 0.19);
             if (atkSlot.walkAction) {
@@ -2712,7 +2783,6 @@ const LanBattleArena3D = ({
             atkSlot.pitchX = THREE.MathUtils.lerp(0.22, 0.14, u);
             atkSlot.squashScale.set(0.96, 1.01, 1.08);
 
-            // Vệt bụi kéo dọc đường lao
             const footPos = atkSlot.basePos.clone().add(atkSlot.lungeOffset);
             const backVel = state.dir.clone().multiplyScalar(-2.2);
             if (state.trailStep < 1 && u >= 0.25) {
@@ -2735,38 +2805,86 @@ const LanBattleArena3D = ({
         });
 
         phases.push({
-          name: 'contact',
+          name: isMulti ? 'contact_1' : 'contact',
           ms: 0,
-          hitStopMs: res.miss ? 0 : 120,
+          hitStopMs: missFirst ? 0 : isMulti ? 80 : 120,
           compressible: null,
           onEnter: () => {
             atkSlot.boneHeadPitch = 0;
-            emitContactOutcome(action, targetKeys, state, {
-              hitStopMs: 120,
-              shake: 0.12,
+            emitContactOutcome(action, firstTargets, state, {
+              hitStopMs: isMulti ? 80 : 120,
+              shake: isMulti ? 0.1 : 0.12,
               showPopups: true,
               effectFn: (_ts, _as, _st, impactPos) => {
-                spawnParticles(impactPos, ARENA_COLORS.DUST, 6, 3.8, { yOffset: 0.3 });
+                spawnParticles(impactPos, ARENA_COLORS.DUST, isMulti ? 3 : 6, 3.8, { yOffset: 0.3 });
               }
             });
           }
         });
 
-        phases.push(makeStandardRecoil(280, 0.6, 15));
-        phases.push(makeStandardReturn(480));
+        if (isMulti) {
+          phases.push({
+            name: 'strike_2',
+            ms: 150,
+            hitStopMs: 0,
+            compressible: null,
+            onEnter: () => {
+              evolifeSfx.playSlashImpact(0.88);
+            },
+            onUpdate: (u) => {
+              const e = easeOutCubic(u);
+              atkSlot.lungeOffset.lerpVectors(state.contactOffsetA, state.contactOffsetB, e);
+              atkSlot.yawOverride = lerpYaw(state.yawA, state.yawB, e);
+              atkSlot.spinY = Math.sin(u * Math.PI) * 0.24;
+              atkSlot.pitchX = THREE.MathUtils.lerp(0.18, 0.1, u);
+              applySingleTargetRecoil(firstTargets[0], 0.6, 15, Math.sin(u * Math.PI));
+            },
+            onExit: () => {
+              atkSlot.spinY = 0;
+              if (slots[firstTargets[0]]) {
+                slots[firstTargets[0]].lungeOffset.set(0, 0, 0);
+                slots[firstTargets[0]].pitchX = 0;
+                slots[firstTargets[0]].rollZ = 0;
+              }
+            }
+          });
+
+          phases.push({
+            name: 'contact_2',
+            ms: 0,
+            hitStopMs: missSecond ? 0 : 120,
+            compressible: null,
+            onEnter: () => {
+              emitContactOutcome(action, secondTargets, state, {
+                hitStopMs: 120,
+                shake: 0.12,
+                showPopups: true,
+                effectFn: (_ts, _as, _st, impactPos) => {
+                  spawnParticles(impactPos, ARENA_COLORS.DUST, 3, 3.8, { yOffset: 0.3 });
+                }
+              });
+            }
+          });
+        }
+
+        phases.push(makeStandardRecoil(260, 0.6, 15, secondTargets));
+        phases.push(makeStandardReturn(440));
       } else if (spType === 'jpb_raptor_special') {
         // 4. jpb_raptor_special (Đột Kích Bầy Đàn):
-        //    phóng vòng cung (hopY đỉnh 1.2, 350 ms), đáp xuống mục tiêu + claw 2 nhát; stop 70 / 110 ms; rung 0.06 / 0.10
+        //    tăng độ cao phóng vòng cung hopY đỉnh 1.75 (380 ms) để nhìn thật rõ từ camera máy chiếu;
+        //    đáp xuống mục tiêu + claw 2 nhát (Boss: vồ Phe A rồi 150ms sau bật ngang vồ Phe B)
         phases.push({
           name: 'approach',
-          ms: 230,
+          ms: 220,
           hitStopMs: 0,
           compressible: 'move',
           onEnter: () => {
             const g = computeStrikeGeometry(atkSlot, targetKeys, 'weapon_claw', 0.09);
-            orientCombatants(g);
-            state.clawContactOffset.copy(g.contactOffset);
-            state.approachDest.copy(g.contactOffset).multiplyScalar(0.36);
+            orientCombatants(g, 'weapon_claw', 0.09);
+            state.clawContactOffset.copy(state.contactOffsetA);
+            state.clawContactOffsetB.copy(state.contactOffsetB);
+            state.approachDest.copy(state.contactOffsetA).multiplyScalar(0.34);
+            atkSlot.yawOverride = state.yawA;
             switchSlotAnimation(atkSlot, true, 1.9);
           },
           onUpdate: (u) => {
@@ -2781,7 +2899,7 @@ const LanBattleArena3D = ({
 
         phases.push({
           name: 'windup_pounce',
-          ms: 350,
+          ms: 380,
           hitStopMs: 0,
           compressible: null,
           isArcPhase: true,
@@ -2790,12 +2908,12 @@ const LanBattleArena3D = ({
             evolifeSfx.attack(action.creatureId);
           },
           onUpdate: (u) => {
-            // Quỹ đạo parabol hopY đỉnh 1.2 trong 350ms đáp thẳng lên thân mục tiêu
+            // Quỹ đạo parabol cao hopY đỉnh 1.75 trong 380ms đáp thẳng lên thân mục tiêu
             atkSlot.lungeOffset.lerpVectors(state.approachDest, state.clawContactOffset, easeInOutSine(u));
-            atkSlot.hopY = 4 * u * (1 - u) * 1.2;
-            atkSlot.pitchX = THREE.MathUtils.lerp(-0.36, 0.28, u);
-            atkSlot.jawAngle = 0.45 * Math.sin(u * Math.PI);
-            atkSlot.squashScale.set(0.96, 1.04, 1.07);
+            atkSlot.hopY = 4 * u * (1 - u) * 1.75;
+            atkSlot.pitchX = THREE.MathUtils.lerp(-0.42, 0.3, u);
+            atkSlot.jawAngle = 0.48 * Math.sin(u * Math.PI);
+            atkSlot.squashScale.set(0.96, 1.05, 1.07);
           },
           onExit: () => {
             atkSlot.hopY = 0;
@@ -2822,13 +2940,13 @@ const LanBattleArena3D = ({
         phases.push({
           name: 'contact_1',
           ms: 0,
-          hitStopMs: res.miss ? 0 : 70,
+          hitStopMs: missFirst ? 0 : 70,
           compressible: null,
           onEnter: () => {
-            emitContactOutcome(action, targetKeys, state, {
+            emitContactOutcome(action, firstTargets, state, {
               hitStopMs: 70,
               shake: 0.06,
-              showPopups: false,
+              showPopups: isMulti,
               effectFn: (ts, _as, _st, impactPos) => {
                 const ySlash = Math.min(ts.modelHeight * 0.58, Math.max(0.45, atkSlot.modelHeight * 0.75));
                 spawnSlashArcs(impactPos, ARENA_COLORS.NEUTRAL, -0.52, ySlash);
@@ -2840,7 +2958,7 @@ const LanBattleArena3D = ({
 
         phases.push({
           name: 'strike_2',
-          ms: 130,
+          ms: isMulti ? 150 : 130,
           hitStopMs: 0,
           compressible: null,
           onEnter: () => {
@@ -2848,14 +2966,26 @@ const LanBattleArena3D = ({
           },
           onUpdate: (u) => {
             const e = easeOutCubic(u);
+            if (isMulti) {
+              atkSlot.lungeOffset.lerpVectors(state.clawContactOffset, state.clawContactOffsetB, e);
+              atkSlot.yawOverride = lerpYaw(state.yawA, state.yawB, e);
+              atkSlot.hopY = Math.sin(u * Math.PI) * 0.55;
+            }
             atkSlot.spinY = THREE.MathUtils.lerp(0.3, -0.3, e);
             atkSlot.rollZ = THREE.MathUtils.lerp(0.14, -0.14, e);
             const shake1 = Math.sin(u * Math.PI);
-            for (const tk of targetKeys) {
+            for (const tk of firstTargets) {
               const ts = slots[tk];
-              if (!ts || res.miss) continue;
+              if (!ts || missFirst) continue;
               ts.rollZ = 0.16 * shake1;
-              ts.lungeOffset.copy(state.dir).multiplyScalar(0.14 * shake1);
+              ts.lungeOffset.copy(state.dir).multiplyScalar(0.18 * shake1);
+            }
+          },
+          onExit: () => {
+            atkSlot.hopY = 0;
+            if (isMulti && slots[firstTargets[0]]) {
+              slots[firstTargets[0]].lungeOffset.set(0, 0, 0);
+              slots[firstTargets[0]].rollZ = 0;
             }
           }
         });
@@ -2863,12 +2993,12 @@ const LanBattleArena3D = ({
         phases.push({
           name: 'contact_2',
           ms: 0,
-          hitStopMs: res.miss ? 0 : 110,
+          hitStopMs: missSecond ? 0 : 110,
           compressible: null,
           onEnter: () => {
-            emitContactOutcome(action, targetKeys, state, {
+            emitContactOutcome(action, secondTargets, state, {
               hitStopMs: 110,
-              shake: 0.1,
+              shake: isMulti ? 0.12 : 0.1,
               showPopups: true,
               effectFn: (ts, _as, _st, impactPos) => {
                 const ySlash = Math.min(ts.modelHeight * 0.55, Math.max(0.42, atkSlot.modelHeight * 0.7));
@@ -2879,23 +3009,22 @@ const LanBattleArena3D = ({
           }
         });
 
-        phases.push(makeStandardRecoil(210, 0.34, 11));
-        phases.push(makeStandardReturn(420));
+        phases.push(makeStandardRecoil(205, 0.34, 11, secondTargets));
+        phases.push(makeStandardReturn(410));
       } else if (spType === 'jpb_tail_special') {
         // 5. jpb_tail_special (Xoáy Đuôi Thagomizer):
-        //    xoay trọn 360° trong 450 ms; contact ở 180° và 360°; stop 70 / 110 ms; rung 0.06 / 0.10
+        //    xoay trọn 360° trong 450 ms; contact ở 180° (Phe A / Boss) và 360° (Phe B / Boss); stop 70 / 110 ms
         phases.push({
           name: 'approach',
-          ms: 350,
+          ms: 340,
           hitStopMs: 0,
           compressible: 'move',
           onEnter: () => {
             const gTail = computeStrikeGeometry(atkSlot, targetKeys, 'weapon_tail', 0.09);
-            orientCombatants(gTail);
-            // Ở góc xoay 180°, đuôi (-Z) quay thẳng về phía thân mục tiêu (+dir) nên chạm vừa khít tại contactOffset
+            orientCombatants(gTail, 'weapon_tail', 0.09);
             state.approachDest
-              .copy(gTail.contactOffset)
-              .addScaledVector(gTail.sideVec, -state.swingSign * 0.18);
+              .copy(isMulti ? state.contactOffsetA : gTail.contactOffset)
+              .addScaledVector(gTail.sideVec, -state.swingSign * (isMulti ? 0.05 : 0.18));
             switchSlotAnimation(atkSlot, true, 1.65);
           },
           onUpdate: (u) => {
@@ -2932,7 +3061,6 @@ const LanBattleArena3D = ({
             evolifeSfx.attack(action.creatureId);
           },
           onUpdate: (u) => {
-            // Nửa vòng đầu 225 ms: xoay tới 180° (Math.PI) đưa chùy gai đuôi quật thẳng vào ngực mục tiêu
             atkSlot.spinY = THREE.MathUtils.lerp(-0.32 * state.swingSign, Math.PI * state.swingSign, u);
             atkSlot.hopY = Math.sin(u * Math.PI) * 0.08;
             atkSlot.squashScale.set(1.04, 0.98, 1.04);
@@ -2942,13 +3070,13 @@ const LanBattleArena3D = ({
         phases.push({
           name: 'contact_1',
           ms: 0,
-          hitStopMs: res.miss ? 0 : 70,
+          hitStopMs: missFirst ? 0 : 70,
           compressible: null,
           onEnter: () => {
-            emitContactOutcome(action, targetKeys, state, {
+            emitContactOutcome(action, firstTargets, state, {
               hitStopMs: 70,
               shake: 0.06,
-              showPopups: false,
+              showPopups: isMulti,
               effectFn: (_ts, _as, _st, impactPos) => {
                 spawnParticles(impactPos, ARENA_COLORS.DUST, 6, 3.6);
               }
@@ -2965,15 +3093,23 @@ const LanBattleArena3D = ({
             evolifeSfx.playSlashImpact(0.88);
           },
           onUpdate: (u) => {
-            // Nửa vòng sau 225 ms: hoàn tất đủ 360° (2 * Math.PI)
+            if (isMulti) {
+              atkSlot.lungeOffset.lerpVectors(state.approachDest, state.contactOffsetB, easeInOutSine(u));
+            }
             atkSlot.spinY = THREE.MathUtils.lerp(Math.PI * state.swingSign, Math.PI * 2 * state.swingSign, u);
             atkSlot.hopY = Math.sin(u * Math.PI) * 0.1;
             const rock = Math.sin(u * Math.PI);
-            for (const tk of targetKeys) {
+            for (const tk of firstTargets) {
               const ts = slots[tk];
-              if (!ts || res.miss) continue;
-              ts.lungeOffset.copy(state.sideVec).multiplyScalar(state.swingSign * 0.2 * rock);
-              ts.rollZ = 0.12 * state.swingSign * rock;
+              if (!ts || missFirst) continue;
+              ts.lungeOffset.copy(state.sideVec).multiplyScalar(state.swingSign * 0.24 * rock);
+              ts.rollZ = 0.14 * state.swingSign * rock;
+            }
+          },
+          onExit: () => {
+            if (isMulti && slots[firstTargets[0]]) {
+              slots[firstTargets[0]].lungeOffset.set(0, 0, 0);
+              slots[firstTargets[0]].rollZ = 0;
             }
           }
         });
@@ -2981,13 +3117,13 @@ const LanBattleArena3D = ({
         phases.push({
           name: 'contact_2',
           ms: 0,
-          hitStopMs: res.miss ? 0 : 110,
+          hitStopMs: missSecond ? 0 : 110,
           compressible: null,
           onEnter: () => {
-            atkSlot.spinY = 0; // 2*PI tương đương 0 rad, không nhảy góc
-            emitContactOutcome(action, targetKeys, state, {
+            atkSlot.spinY = 0;
+            emitContactOutcome(action, secondTargets, state, {
               hitStopMs: 110,
-              shake: 0.1,
+              shake: isMulti ? 0.12 : 0.1,
               showPopups: true,
               effectFn: (_ts, _as, _st, impactPos) => {
                 spawnParticles(impactPos, ARENA_COLORS.DUST, 8, 3.9);
@@ -2998,13 +3134,13 @@ const LanBattleArena3D = ({
 
         phases.push({
           name: 'recoil',
-          ms: 220,
+          ms: 215,
           hitStopMs: 0,
           compressible: 'move',
           onUpdate: (u) => {
             const curve = Math.sin(easeOutQuad(u) * Math.PI);
             atkSlot.squashScale.lerp(new THREE.Vector3(1, 1, 1), Math.min(1, u * 2));
-            for (const tk of targetKeys) {
+            for (const tk of secondTargets) {
               const ts = slots[tk];
               if (!ts) continue;
               const perTarget = (action.perTargetResults && action.perTargetResults[tk]) || res;
@@ -3027,19 +3163,18 @@ const LanBattleArena3D = ({
             }
           }
         });
-        phases.push(makeStandardReturn(400));
+        phases.push(makeStandardReturn(395));
       } else if (spType === 'jpb_stomp_special') {
         // 6. jpb_stomp_special (Địa Chấn Huỷ Diệt):
-        //    chồm thật cao (pitchX -0.5, hopY 0.5, 500 ms), dập; vòng bụi bán kính 3;
-        //    mọi con trên sân nảy 0.08; hit-stop 130 ms; rung 0.14
+        //    chồm thật cao (pitchX -0.5, hopY 0.5, 500 ms), dập; vòng bụi bán kính 3; mọi con trên sân nảy 0.08
         phases.push({
           name: 'approach',
-          ms: 300,
+          ms: 290,
           hitStopMs: 0,
           compressible: 'move',
           onEnter: () => {
             const g = computeStrikeGeometry(atkSlot, targetKeys, 'weapon_head', 0.08);
-            orientCombatants(g);
+            orientCombatants(g, 'weapon_head', 0.08);
             state.approachDest.copy(g.contactOffset).multiplyScalar(0.45);
             switchSlotAnimation(atkSlot, true, 1.45);
           },
@@ -3075,7 +3210,7 @@ const LanBattleArena3D = ({
         });
 
         phases.push({
-          name: 'strike',
+          name: 'strike_1',
           ms: 120,
           hitStopMs: 0,
           compressible: null,
@@ -3091,9 +3226,9 @@ const LanBattleArena3D = ({
         });
 
         phases.push({
-          name: 'contact',
+          name: isMulti ? 'contact_1' : 'contact',
           ms: 0,
-          hitStopMs: res.miss ? 0 : 130,
+          hitStopMs: missFirst ? 0 : isMulti ? 80 : 130,
           compressible: null,
           onEnter: () => {
             atkSlot.hopY = 0;
@@ -3103,21 +3238,60 @@ const LanBattleArena3D = ({
               durationSec: 0.55,
               maxOpacity: 0.35
             });
-            emitContactOutcome(action, targetKeys, state, {
-              hitStopMs: 130,
+            emitContactOutcome(action, firstTargets, state, {
+              hitStopMs: isMulti ? 80 : 130,
               shake: 0.14,
               showPopups: true,
               effectFn: (_ts, _as, _st, impactPos) => {
-                spawnParticles(slamPos, ARENA_COLORS.DUST, 10, 3.6, { yOffset: 0.14 });
-                spawnParticles(impactPos, ARENA_COLORS.DUST_DARK, 6, 3.2, { yOffset: 0.16 });
+                spawnParticles(slamPos, ARENA_COLORS.DUST, isMulti ? 6 : 10, 3.6, { yOffset: 0.14 });
+                spawnParticles(impactPos, ARENA_COLORS.DUST_DARK, isMulti ? 4 : 6, 3.2, { yOffset: 0.16 });
               }
             });
           }
         });
 
+        if (isMulti) {
+          phases.push({
+            name: 'strike_2',
+            ms: 150,
+            hitStopMs: 0,
+            compressible: null,
+            onUpdate: (u) => {
+              const bA = Math.sin(u * Math.PI);
+              if (slots[firstTargets[0]] && !missFirst) {
+                slots[firstTargets[0]].hopY = 0.14 * bA;
+                slots[firstTargets[0]].rollZ = 0.07 * Math.sin(u * Math.PI * 2);
+              }
+            },
+            onExit: () => {
+              if (slots[firstTargets[0]]) {
+                slots[firstTargets[0]].hopY = 0;
+                slots[firstTargets[0]].rollZ = 0;
+              }
+            }
+          });
+
+          phases.push({
+            name: 'contact_2',
+            ms: 0,
+            hitStopMs: missSecond ? 0 : 105,
+            compressible: null,
+            onEnter: () => {
+              emitContactOutcome(action, secondTargets, state, {
+                hitStopMs: 105,
+                shake: 0.12,
+                showPopups: true,
+                effectFn: (_ts, _as, _st, impactPos) => {
+                  spawnParticles(impactPos, ARENA_COLORS.DUST_DARK, 4, 3.2, { yOffset: 0.16 });
+                }
+              });
+            }
+          });
+        }
+
         phases.push({
           name: 'recoil',
-          ms: 260,
+          ms: 240,
           hitStopMs: 0,
           compressible: 'move',
           onUpdate: (u, elapsedMs) => {
@@ -3125,16 +3299,16 @@ const LanBattleArena3D = ({
             atkSlot.squashScale.lerp(new THREE.Vector3(1, 1, 1), scT);
             atkSlot.pitchX = THREE.MathUtils.lerp(0.1, 0, easeOutQuad(u));
 
-            // Mọi con trên sân (trừ con vừa dậm) đều nảy lên ít nhất 0.08 (mục 4)
             const bounce = Math.sin(u * Math.PI);
             for (const k of ['A', 'B', 'BOSS']) {
               if (k === action.actor) continue;
+              if (isMulti && k === firstTargets[0]) continue;
               const s = slots[k];
               if (!s || !s.root.visible) continue;
-              const isTarget = targetKeys.includes(k);
-              const amp = isTarget && !res.miss ? 0.14 : 0.08;
+              const isTarget = secondTargets.includes(k);
+              const amp = isTarget && !missSecond ? 0.14 : 0.08;
               s.hopY = amp * bounce;
-              if (isTarget && !res.miss) {
+              if (isTarget && !missSecond) {
                 s.rollZ = 0.07 * Math.sin(u * Math.PI * 2);
               }
             }
@@ -3149,10 +3323,10 @@ const LanBattleArena3D = ({
             }
           }
         });
-        phases.push(makeStandardReturn(360));
+        phases.push(makeStandardReturn(350));
       } else if (spType === 'jpb_marine_special') {
         // 7. jpb_marine_special (Vực Thẳm Tử Thần):
-        //    chìm xuống -0.6 trong 200 ms, trồi lên theo vòng cung 1.0 và cắn; 10 giọt nước; stop 120ms; rung 0.12
+        //    chìm xuống -0.6 trong 200 ms, trồi lên theo vòng cung 1.0 và cắn; 10 giọt nước
         phases.push({
           name: 'windup_dive',
           ms: 200,
@@ -3160,7 +3334,8 @@ const LanBattleArena3D = ({
           compressible: null,
           onEnter: () => {
             const g = computeStrikeGeometry(atkSlot, targetKeys, 'weapon_head', 0.09);
-            orientCombatants(g);
+            orientCombatants(g, 'weapon_head', 0.09);
+            atkSlot.yawOverride = state.yawA;
             switchSlotAnimation(atkSlot, false, 1.0);
             spawnParticles(atkSlot.basePos, ARENA_COLORS.WATER, 4, 2.8, { yOffset: 0.18 });
           },
@@ -3173,12 +3348,12 @@ const LanBattleArena3D = ({
 
         phases.push({
           name: 'approach_glide',
-          ms: 260,
+          ms: 250,
           hitStopMs: 0,
           compressible: 'move',
           onEnter: () => {
-            const glideBack = Math.min(0.95, state.contactOffset.length() * 0.45);
-            state.approachDest.copy(state.contactOffset).addScaledVector(state.dir, -glideBack);
+            const glideBack = Math.min(0.95, state.contactOffsetA.length() * 0.45);
+            state.approachDest.copy(state.contactOffsetA).addScaledVector(state.dir, -glideBack);
           },
           onUpdate: (u) => {
             atkSlot.lungeOffset.copy(state.approachDest).multiplyScalar(easeInOutQuad(u));
@@ -3189,7 +3364,7 @@ const LanBattleArena3D = ({
 
         phases.push({
           name: 'strike_breach',
-          ms: 340,
+          ms: 330,
           hitStopMs: 0,
           compressible: null,
           isArcPhase: true,
@@ -3198,8 +3373,7 @@ const LanBattleArena3D = ({
             evolifeSfx.attack(action.creatureId);
           },
           onUpdate: (u) => {
-            // Trồi từ -0.6 vọt lên theo vòng cung biên độ 1.0 (đỉnh +0.40) rồi bổ hàm xuống thân mục tiêu
-            atkSlot.lungeOffset.lerpVectors(state.approachDest, state.contactOffset, easeOutCubic(u));
+            atkSlot.lungeOffset.lerpVectors(state.approachDest, state.contactOffsetA, easeOutCubic(u));
             const baseRise = THREE.MathUtils.lerp(-0.6, 0, easeOutQuad(u));
             const arcBump = Math.sin(u * Math.PI) * 0.72;
             atkSlot.hopY = baseRise + arcBump;
@@ -3210,48 +3384,98 @@ const LanBattleArena3D = ({
             if (!state.breachSplashFired && u >= 0.18) {
               state.breachSplashFired = true;
               const emergePos = atkSlot.basePos.clone().add(atkSlot.lungeOffset);
-              // Đủ 10 giọt nước (4 lúc lặn + 6 lúc phá mặt nước trồi lên)
               spawnParticles(emergePos, ARENA_COLORS.WATER, 6, 3.8, { yOffset: 0.22 });
             }
           }
         });
 
         phases.push({
-          name: 'contact',
+          name: isMulti ? 'contact_1' : 'contact',
           ms: 0,
-          hitStopMs: res.miss ? 0 : 120,
+          hitStopMs: missFirst ? 0 : isMulti ? 80 : 120,
           compressible: null,
           onEnter: () => {
             atkSlot.hopY = 0;
             atkSlot.jawSnapFrom = atkSlot.jawAngle;
             atkSlot.jawSnapElapsedMs = 0;
             atkSlot.jawSnapDurMs = 40;
-            emitContactOutcome(action, targetKeys, state, {
-              hitStopMs: 120,
-              shake: 0.12,
+            emitContactOutcome(action, firstTargets, state, {
+              hitStopMs: isMulti ? 80 : 120,
+              shake: isMulti ? 0.1 : 0.12,
               showPopups: true,
               effectFn: (_ts, _as, _st, impactPos) => {
-                spawnParticles(impactPos, ARENA_COLORS.DUST, 6, 3.5);
+                spawnParticles(impactPos, ARENA_COLORS.DUST, isMulti ? 3 : 6, 3.5);
               }
             });
           }
         });
 
-        phases.push(makeStandardRecoil(230, 0.42, 13));
-        phases.push(makeStandardReturn(440));
+        if (isMulti) {
+          phases.push({
+            name: 'strike_2',
+            ms: 150,
+            hitStopMs: 0,
+            compressible: null,
+            onEnter: () => {
+              evolifeSfx.playSlashImpact(0.88);
+            },
+            onUpdate: (u) => {
+              const e = easeOutCubic(u);
+              atkSlot.lungeOffset.lerpVectors(state.contactOffsetA, state.contactOffsetB, e);
+              atkSlot.yawOverride = lerpYaw(state.yawA, state.yawB, e);
+              atkSlot.hopY = Math.sin(u * Math.PI) * 0.26;
+              atkSlot.jawAngle = THREE.MathUtils.lerp(0.15, 0.58, Math.min(1, u * 1.4));
+              atkSlot.pitchX = THREE.MathUtils.lerp(-0.14, 0.24, u);
+              applySingleTargetRecoil(firstTargets[0], 0.42, 13, Math.sin(u * Math.PI));
+            },
+            onExit: () => {
+              atkSlot.hopY = 0;
+              if (slots[firstTargets[0]]) {
+                slots[firstTargets[0]].lungeOffset.set(0, 0, 0);
+                slots[firstTargets[0]].pitchX = 0;
+                slots[firstTargets[0]].rollZ = 0;
+              }
+            }
+          });
+
+          phases.push({
+            name: 'contact_2',
+            ms: 0,
+            hitStopMs: missSecond ? 0 : 115,
+            compressible: null,
+            onEnter: () => {
+              atkSlot.jawSnapFrom = atkSlot.jawAngle;
+              atkSlot.jawSnapElapsedMs = 0;
+              atkSlot.jawSnapDurMs = 40;
+              emitContactOutcome(action, secondTargets, state, {
+                hitStopMs: 115,
+                shake: 0.12,
+                showPopups: true,
+                effectFn: (_ts, _as, _st, impactPos) => {
+                  spawnParticles(impactPos, ARENA_COLORS.DUST, 3, 3.5);
+                }
+              });
+            }
+          });
+        }
+
+        phases.push(makeStandardRecoil(220, 0.42, 13, secondTargets));
+        phases.push(makeStandardReturn(420));
       } else {
         // 1. jpb_theropod_special (Cú Cắn Bạo Chúa – T-rex):
-        //    heavy_bite, trước khi cắn nhảy lên 0.3 rồi cắn xuống; hit-stop 130 ms; rung 0.12
+        //    tăng cú nhảy lên hopY 0.6 (270 ms) để nhìn rõ từ camera máy chiếu rồi cắn bổ xuống;
+        //    khi Boss dùng: cắn bổ Phe A rồi 150 ms sau táp sang Phe B
         phases.push({
           name: 'approach',
-          ms: 340,
+          ms: 330,
           hitStopMs: 0,
           compressible: 'move',
           onEnter: () => {
             const g = computeStrikeGeometry(atkSlot, targetKeys, 'weapon_head', 0.09);
-            orientCombatants(g);
+            orientCombatants(g, 'weapon_head', 0.09);
             const backDist = Math.min(0.52, g.contactTravelDist * 0.45);
-            state.approachDest.copy(g.contactOffset).addScaledVector(g.dir, -backDist);
+            state.approachDest.copy(state.contactOffsetA).addScaledVector(g.dir, -backDist);
+            atkSlot.yawOverride = state.yawA;
             switchSlotAnimation(atkSlot, true, 1.65);
           },
           onUpdate: (u) => {
@@ -3266,7 +3490,7 @@ const LanBattleArena3D = ({
 
         phases.push({
           name: 'windup',
-          ms: 320,
+          ms: isMulti ? 290 : 320,
           hitStopMs: 0,
           compressible: null,
           onEnter: () => {
@@ -3277,7 +3501,7 @@ const LanBattleArena3D = ({
             const e = easeOutQuad(u);
             atkSlot.lungeOffset.lerpVectors(state.approachDest, state.windupOffset, e);
             atkSlot.hopY = -0.08 * e;
-            atkSlot.pitchX = -0.16 * e;
+            atkSlot.pitchX = -0.18 * e;
             atkSlot.jawAngle = 0.64 * e;
             atkSlot.boneHeadRoll = Math.sin(u * Math.PI * 4) * 0.15;
             atkSlot.boneHeadYaw = Math.sin(u * Math.PI * 2) * 0.09;
@@ -3295,7 +3519,7 @@ const LanBattleArena3D = ({
 
         phases.push({
           name: 'strike_leap',
-          ms: 240,
+          ms: 270,
           hitStopMs: 0,
           compressible: null,
           isArcPhase: true,
@@ -3303,11 +3527,11 @@ const LanBattleArena3D = ({
             evolifeSfx.attack(action.creatureId);
           },
           onUpdate: (u) => {
-            // Nhảy lên 0.3 rồi cắn bổ xuống đúng contactOffset
+            // Nhảy vọt lên hopY 0.6 rồi cắn bổ xuống đúng contactOffsetA
             const e = easeOutCubic(u);
-            atkSlot.lungeOffset.lerpVectors(state.windupOffset, state.contactOffset, e);
-            atkSlot.hopY = Math.sin(u * Math.PI) * 0.3;
-            atkSlot.pitchX = THREE.MathUtils.lerp(-0.24, 0.28, u);
+            atkSlot.lungeOffset.lerpVectors(state.windupOffset, state.contactOffsetA, e);
+            atkSlot.hopY = Math.sin(u * Math.PI) * 0.6;
+            atkSlot.pitchX = THREE.MathUtils.lerp(-0.3, 0.3, u);
             atkSlot.jawAngle = 0.64;
             atkSlot.squashScale.set(0.96, 1.03, 1.08);
           },
@@ -3317,21 +3541,21 @@ const LanBattleArena3D = ({
         });
 
         phases.push({
-          name: 'contact',
+          name: isMulti ? 'contact_1' : 'contact',
           ms: 0,
-          hitStopMs: res.miss ? 0 : 130,
+          hitStopMs: missFirst ? 0 : isMulti ? 85 : 130,
           compressible: null,
           onEnter: () => {
             atkSlot.jawSnapFrom = atkSlot.jawAngle;
             atkSlot.jawSnapElapsedMs = 0;
             atkSlot.jawSnapDurMs = 40;
-            emitContactOutcome(action, targetKeys, state, {
-              hitStopMs: 130,
-              shake: 0.12,
+            emitContactOutcome(action, firstTargets, state, {
+              hitStopMs: isMulti ? 85 : 130,
+              shake: isMulti ? 0.1 : 0.12,
               showPopups: true,
               effectFn: (_ts, _as, _st, impactPos) => {
-                spawnParticles(impactPos, ARENA_COLORS.DUST, 10, 3.9);
-                spawnParticles(impactPos, ARENA_COLORS.DUST_DARK, 6, 4.2, {
+                spawnParticles(impactPos, ARENA_COLORS.DUST, isMulti ? 5 : 10, 3.9);
+                spawnParticles(impactPos, ARENA_COLORS.DUST_DARK, isMulti ? 3 : 6, 4.2, {
                   minSize: 0.08,
                   maxSize: 0.11
                 });
@@ -3340,9 +3564,835 @@ const LanBattleArena3D = ({
           }
         });
 
-        phases.push(makeStandardRecoil(220, 0.44, 14));
-        phases.push(makeStandardReturn(400));
+        if (isMulti) {
+          phases.push({
+            name: 'strike_2',
+            ms: 150,
+            hitStopMs: 0,
+            compressible: null,
+            onEnter: () => {
+              evolifeSfx.attack(action.creatureId);
+            },
+            onUpdate: (u) => {
+              const e = easeOutCubic(u);
+              atkSlot.lungeOffset.lerpVectors(state.contactOffsetA, state.contactOffsetB, e);
+              atkSlot.yawOverride = lerpYaw(state.yawA, state.yawB, e);
+              atkSlot.hopY = Math.sin(u * Math.PI) * 0.24;
+              atkSlot.pitchX = THREE.MathUtils.lerp(-0.18, 0.28, u);
+              atkSlot.jawAngle = THREE.MathUtils.lerp(0.18, 0.62, Math.min(1, u * 1.45));
+              applySingleTargetRecoil(firstTargets[0], 0.44, 14, Math.sin(u * Math.PI));
+            },
+            onExit: () => {
+              atkSlot.hopY = 0;
+              if (slots[firstTargets[0]]) {
+                slots[firstTargets[0]].lungeOffset.set(0, 0, 0);
+                slots[firstTargets[0]].pitchX = 0;
+                slots[firstTargets[0]].rollZ = 0;
+              }
+            }
+          });
+
+          phases.push({
+            name: 'contact_2',
+            ms: 0,
+            hitStopMs: missSecond ? 0 : 120,
+            compressible: null,
+            onEnter: () => {
+              atkSlot.jawSnapFrom = atkSlot.jawAngle;
+              atkSlot.jawSnapElapsedMs = 0;
+              atkSlot.jawSnapDurMs = 40;
+              emitContactOutcome(action, secondTargets, state, {
+                hitStopMs: 120,
+                shake: 0.12,
+                showPopups: true,
+                effectFn: (_ts, _as, _st, impactPos) => {
+                  spawnParticles(impactPos, ARENA_COLORS.DUST, 5, 3.9);
+                  spawnParticles(impactPos, ARENA_COLORS.DUST_DARK, 3, 4.2, {
+                    minSize: 0.08,
+                    maxSize: 0.11
+                  });
+                }
+              });
+            }
+          });
+        }
+
+        phases.push(makeStandardRecoil(210, 0.44, 14, secondTargets));
+        phases.push(makeStandardReturn(390));
       }
+
+      return phases;
+    };
+
+    // ========================================================================
+    // MỤC 5: ĐÒN ĐÁNH THƯỜNG CỦA BOSS (NORMAL_STRIKE)
+    // Boss tiến tới điểm trước khoảng giữa Phe A và Phe B; đánh Phe A rồi 150 ms sau đánh Phe B
+    // (bite/heavy_bite: 2 cú đớp; claw: 2 nhát cào A->B; ram: húc A rồi quệt B; tail & stomp: 1 cú quét/dập, 2 contact)
+    // ========================================================================
+    const createBossNormalPhases = (action) => {
+      const bs = slots.BOSS;
+      const cid = action.creatureId;
+      const style = action.animType || inferBossNormalAnimType(action.bossInfo);
+      const weaponPart =
+        style === 'claw'
+          ? 'weapon_claw'
+          : style === 'tail'
+          ? 'weapon_tail'
+          : 'weapon_head';
+      const overlap = style === 'ram' || style === 'heavy_bite' ? 0.09 : 0.08;
+
+      const perA = action.perTargetResults?.A || action.result || {};
+      const perB = action.perTargetResults?.B || action.result || {};
+      const missA = (perA.damage || 0) === 0 && (perA.blocked || 0) === 0;
+      const missB = (perB.damage || 0) === 0 && (perB.blocked || 0) === 0;
+
+      const state = {
+        dir: new THREE.Vector3(0, 0, 1),
+        sideVec: new THREE.Vector3(-1, 0, 0),
+        midApproach: new THREE.Vector3(),
+        windupOffset: new THREE.Vector3(),
+        contactA: new THREE.Vector3(),
+        contactB: new THREE.Vector3(),
+        returnFromOffset: new THREE.Vector3(),
+        midYaw: 0,
+        yawA: 0,
+        yawB: 0,
+        pawDustStep: 0,
+        actorSelfPopupsShown: false,
+        getImpactPos: null
+      };
+
+      const applyRecoilOne = (tk, pushDist, tiltDeg, curve) => {
+        const ts = slots[tk];
+        const pt = tk === 'A' ? perA : perB;
+        if (!ts || (pt.damage || 0) === 0) return;
+        const eff = (pt.blocked || 0) > 0 ? pushDist * 0.5 : pushDist;
+        ts.lungeOffset.copy(state.dir).multiplyScalar(eff * curve);
+        const tiltRad = THREE.MathUtils.degToRad(tiltDeg);
+        ts.pitchX = -tiltRad * curve;
+        ts.rollZ = (tk === 'A' ? -1 : 1) * tiltRad * 0.55 * curve;
+      };
+
+      const phases = [];
+      const approachMs = style === 'stomp' ? 300 : 340;
+
+      phases.push({
+        name: 'approach',
+        ms: approachMs,
+        hitStopMs: 0,
+        compressible: 'move',
+        onEnter: () => {
+          bs.mode = 'timeline';
+          const gMid = computeStrikeGeometry(bs, ['A', 'B'], weaponPart, overlap);
+          const gA = computeStrikeGeometry(bs, ['A'], weaponPart, overlap);
+          const gB = computeStrikeGeometry(bs, ['B'], weaponPart, overlap);
+          state.dir.copy(gMid.dir);
+          state.sideVec.copy(gMid.sideVec);
+          state.getImpactPos = gMid.getImpactPos;
+          state.midYaw = gMid.attackerYaw;
+          state.yawA = gA.attackerYaw;
+          state.yawB = gB.attackerYaw;
+          state.contactA.copy(gA.contactOffset);
+          state.contactB.copy(gB.contactOffset);
+
+          if (style === 'stomp') {
+            state.midApproach.copy(gMid.contactOffset).multiplyScalar(0.45);
+          } else if (style === 'tail') {
+            state.midApproach.copy(gMid.contactOffset);
+          } else if (style === 'ram') {
+            const back = Math.min(0.55, gMid.contactTravelDist * 0.5);
+            state.midApproach.copy(gMid.contactOffset).addScaledVector(gMid.dir, -back);
+          } else if (style === 'claw') {
+            const back = Math.min(0.28, gMid.contactTravelDist * 0.4);
+            state.midApproach.copy(gMid.contactOffset).addScaledVector(gMid.dir, -back);
+          } else {
+            const back = Math.min(style === 'heavy_bite' ? 0.38 : 0.32, gMid.contactTravelDist * 0.42);
+            state.midApproach.copy(gMid.contactOffset).addScaledVector(gMid.dir, -back);
+          }
+
+          bs.yawOverride = state.midYaw;
+          switchSlotAnimation(bs, true, 1.6);
+
+          for (const tk of ['A', 'B']) {
+            const ts = slots[tk];
+            const toBoss = bs.basePos.clone().sub(ts.basePos);
+            ts.yawOverride = Math.atan2(toBoss.x, toBoss.z);
+          }
+        },
+        onUpdate: (u) => {
+          const e = easeInOutQuad(u);
+          bs.lungeOffset.copy(state.midApproach).multiplyScalar(e);
+          bs.hopY = Math.abs(Math.sin(u * Math.PI * 2)) * (style === 'stomp' ? 0.12 : 0.17);
+          bs.pitchX = Math.sin(u * Math.PI * 4) * 0.05;
+          if (style === 'tail') {
+            // Xoay lưng 180° ở cuối pha tiến vào để quét đuôi qua cả Phe A lẫn Phe B
+            bs.yawOverride = lerpYaw(state.midYaw, state.midYaw + Math.PI, e);
+          }
+        },
+        onExit: () => {
+          bs.hopY = 0;
+          bs.pitchX = 0;
+        }
+      });
+
+      if (style === 'claw') {
+        phases.push({
+          name: 'windup',
+          ms: 190,
+          hitStopMs: 0,
+          compressible: null,
+          onEnter: () => {
+            switchSlotAnimation(bs, false, 1.0);
+            state.windupOffset.copy(state.midApproach).addScaledVector(state.dir, -0.16);
+          },
+          onUpdate: (u) => {
+            const e = easeOutQuad(u);
+            bs.lungeOffset.lerpVectors(state.midApproach, state.windupOffset, e);
+            bs.yawOverride = lerpYaw(state.midYaw, state.yawA, e);
+            bs.rollZ = -0.12 * e;
+            bs.spinY = -0.22 * e;
+          }
+        });
+
+        phases.push({
+          name: 'strike_1',
+          ms: 95,
+          hitStopMs: 0,
+          compressible: null,
+          onEnter: () => {
+            evolifeSfx.attack(cid);
+          },
+          onUpdate: (u) => {
+            const e = easeOutCubic(u);
+            bs.lungeOffset.lerpVectors(state.windupOffset, state.contactA, e);
+            bs.spinY = THREE.MathUtils.lerp(-0.22, 0.26, e);
+            bs.rollZ = THREE.MathUtils.lerp(-0.12, 0.11, e);
+            bs.pitchX = 0.1 * e;
+            bs.squashScale.set(0.98, 1.02, 1.06);
+          }
+        });
+
+        phases.push({
+          name: 'contact_1',
+          ms: 0,
+          hitStopMs: missA ? 0 : 50,
+          compressible: null,
+          onEnter: () => {
+            emitContactOutcome(action, ['A'], state, {
+              hitStopMs: 50,
+              shake: 0.04,
+              showPopups: true,
+              effectFn: (ts, _as, _st, impactPos) => {
+                const ySlash = Math.min(ts.modelHeight * 0.62, 0.85);
+                spawnSlashArcs(impactPos, ARENA_COLORS.NEUTRAL, -0.48, ySlash);
+                spawnParticles(impactPos, ARENA_COLORS.DUST, 3, 2.9, { yOffset: ySlash * 0.85 });
+              }
+            });
+          }
+        });
+
+        phases.push({
+          name: 'strike_2',
+          ms: 150,
+          hitStopMs: 0,
+          compressible: null,
+          onEnter: () => {
+            evolifeSfx.playSlashImpact(0.78);
+          },
+          onUpdate: (u) => {
+            const e = easeOutCubic(u);
+            bs.lungeOffset.lerpVectors(state.contactA, state.contactB, e);
+            bs.yawOverride = lerpYaw(state.yawA, state.yawB, e);
+            bs.spinY = THREE.MathUtils.lerp(0.26, -0.26, e);
+            bs.rollZ = THREE.MathUtils.lerp(0.11, -0.12, e);
+            applyRecoilOne('A', 0.24, 9, Math.sin(u * Math.PI));
+          },
+          onExit: () => {
+            slots.A.lungeOffset.set(0, 0, 0);
+            slots.A.pitchX = 0;
+            slots.A.rollZ = 0;
+          }
+        });
+
+        phases.push({
+          name: 'contact_2',
+          ms: 0,
+          hitStopMs: missB ? 0 : 70,
+          compressible: null,
+          onEnter: () => {
+            emitContactOutcome(action, ['B'], state, {
+              hitStopMs: 70,
+              shake: 0.06,
+              showPopups: true,
+              effectFn: (ts, _as, _st, impactPos) => {
+                const ySlash = Math.min(ts.modelHeight * 0.62, 0.85);
+                spawnSlashArcs(impactPos, ARENA_COLORS.NEUTRAL, 0.48, ySlash);
+                spawnParticles(impactPos, ARENA_COLORS.DUST, 4, 3.2, { yOffset: ySlash * 0.85 });
+              }
+            });
+          }
+        });
+
+        phases.push({
+          name: 'recoil',
+          ms: 195,
+          hitStopMs: 0,
+          compressible: 'move',
+          onUpdate: (u, elapsedMs) => {
+            const scT = Math.min(1, elapsedMs / 120);
+            bs.squashScale.lerp(new THREE.Vector3(1, 1, 1), scT);
+            bs.spinY = THREE.MathUtils.lerp(-0.26, 0, easeOutQuad(u));
+            bs.rollZ = THREE.MathUtils.lerp(-0.12, 0, easeOutQuad(u));
+            bs.pitchX = THREE.MathUtils.lerp(0.1, 0, easeOutQuad(u));
+            applyRecoilOne('B', 0.24, 9, Math.sin(easeOutQuad(u) * Math.PI));
+          },
+          onExit: () => {
+            bs.spinY = 0;
+            bs.rollZ = 0;
+            bs.squashScale.set(1, 1, 1);
+            slots.B.lungeOffset.set(0, 0, 0);
+            slots.B.pitchX = 0;
+            slots.B.rollZ = 0;
+          }
+        });
+      } else if (style === 'ram') {
+        phases.push({
+          name: 'windup',
+          ms: 300,
+          hitStopMs: 0,
+          compressible: null,
+          onEnter: () => {
+            switchSlotAnimation(bs, false, 1.0);
+            state.windupOffset.copy(state.midApproach).addScaledVector(state.dir, -0.38);
+            state.pawDustStep = 0;
+          },
+          onUpdate: (u) => {
+            const e = easeOutQuad(u);
+            bs.lungeOffset.lerpVectors(state.midApproach, state.windupOffset, e);
+            bs.yawOverride = lerpYaw(state.midYaw, state.yawA, e);
+            bs.pitchX = 0.2 * e;
+            bs.boneHeadPitch = 0.1 * e;
+            bs.squashScale.set(1.04, 0.94, 0.95);
+            const backVel = state.dir.clone().multiplyScalar(-1.6);
+            const footPos = bs.basePos.clone().add(bs.lungeOffset);
+            if (state.pawDustStep < 1 && u >= 0.25) {
+              state.pawDustStep = 1;
+              spawnParticles(footPos, ARENA_COLORS.DUST, 3, 2.0, { yOffset: 0.12, biasVel: backVel });
+            }
+            if (state.pawDustStep < 2 && u >= 0.65) {
+              state.pawDustStep = 2;
+              spawnParticles(footPos, ARENA_COLORS.DUST, 3, 2.2, { yOffset: 0.12, biasVel: backVel });
+            }
+          }
+        });
+
+        phases.push({
+          name: 'strike_1',
+          ms: 150,
+          hitStopMs: 0,
+          compressible: null,
+          onEnter: () => {
+            evolifeSfx.attack(cid);
+          },
+          onUpdate: (u) => {
+            const e = easeOutCubic(u);
+            bs.lungeOffset.lerpVectors(state.windupOffset, state.contactA, e);
+            bs.pitchX = THREE.MathUtils.lerp(0.2, 0.12, e);
+            bs.squashScale.set(0.96, 1.01, 1.08);
+          }
+        });
+
+        phases.push({
+          name: 'contact_1',
+          ms: 0,
+          hitStopMs: missA ? 0 : 65,
+          compressible: null,
+          onEnter: () => {
+            bs.boneHeadPitch = 0;
+            emitContactOutcome(action, ['A'], state, {
+              hitStopMs: 65,
+              shake: 0.07,
+              showPopups: true,
+              effectFn: (_ts, as, _st, impactPos) => {
+                const footHitPos = as.basePos.clone().add(as.lungeOffset);
+                spawnParticles(footHitPos, ARENA_COLORS.DUST, 4, 3.0, { yOffset: 0.14 });
+                spawnParticles(impactPos, ARENA_COLORS.DUST, 3, 2.8, { yOffset: 0.25 });
+              }
+            });
+          }
+        });
+
+        phases.push({
+          name: 'strike_2',
+          ms: 150,
+          hitStopMs: 0,
+          compressible: null,
+          onEnter: () => {
+            evolifeSfx.playSlashImpact(0.8);
+          },
+          onUpdate: (u) => {
+            const e = easeOutCubic(u);
+            bs.lungeOffset.lerpVectors(state.contactA, state.contactB, e);
+            bs.yawOverride = lerpYaw(state.yawA, state.yawB, e);
+            bs.spinY = Math.sin(u * Math.PI) * 0.22;
+            applyRecoilOne('A', 0.45, 11, Math.sin(u * Math.PI));
+          },
+          onExit: () => {
+            bs.spinY = 0;
+            slots.A.lungeOffset.set(0, 0, 0);
+            slots.A.pitchX = 0;
+            slots.A.rollZ = 0;
+          }
+        });
+
+        phases.push({
+          name: 'contact_2',
+          ms: 0,
+          hitStopMs: missB ? 0 : 80,
+          compressible: null,
+          onEnter: () => {
+            emitContactOutcome(action, ['B'], state, {
+              hitStopMs: 80,
+              shake: 0.08,
+              showPopups: true,
+              effectFn: (_ts, _as, _st, impactPos) => {
+                spawnParticles(impactPos, ARENA_COLORS.DUST, 4, 3.0, { yOffset: 0.25 });
+              }
+            });
+          }
+        });
+
+        phases.push({
+          name: 'recoil',
+          ms: 220,
+          hitStopMs: 0,
+          compressible: 'move',
+          onUpdate: (u, elapsedMs) => {
+            const scT = Math.min(1, elapsedMs / 120);
+            bs.squashScale.lerp(new THREE.Vector3(1, 1, 1), scT);
+            bs.pitchX = THREE.MathUtils.lerp(0.12, 0, easeOutQuad(u));
+            applyRecoilOne('B', 0.45, 11, Math.sin(easeOutQuad(u) * Math.PI));
+          },
+          onExit: () => {
+            bs.pitchX = 0;
+            bs.squashScale.set(1, 1, 1);
+            slots.B.lungeOffset.set(0, 0, 0);
+            slots.B.pitchX = 0;
+            slots.B.rollZ = 0;
+          }
+        });
+      } else if (style === 'stomp') {
+        // stomp: 1 cú dập xuống giữa sân, 2 contact cách nhau 150 ms (Phe A rồi Phe B)
+        phases.push({
+          name: 'windup',
+          ms: 360,
+          hitStopMs: 0,
+          compressible: null,
+          onEnter: () => {
+            switchSlotAnimation(bs, false, 1.0);
+          },
+          onUpdate: (u) => {
+            const e = easeOutQuad(u);
+            bs.pitchX = -0.35 * e;
+            bs.hopY = 0.35 * e;
+            bs.squashScale.set(0.98, 1.06, 0.98);
+          }
+        });
+
+        phases.push({
+          name: 'strike_1',
+          ms: 100,
+          hitStopMs: 0,
+          compressible: null,
+          onEnter: () => {
+            evolifeSfx.attack(cid);
+          },
+          onUpdate: (u) => {
+            const e = easeInQuad(u);
+            bs.hopY = THREE.MathUtils.lerp(0.35, 0, e);
+            bs.pitchX = THREE.MathUtils.lerp(-0.35, 0.08, e);
+            bs.squashScale.set(1.05, 0.93, 1.03);
+          }
+        });
+
+        phases.push({
+          name: 'contact_1',
+          ms: 0,
+          hitStopMs: missA ? 0 : 70,
+          compressible: null,
+          onEnter: () => {
+            bs.hopY = 0;
+            const stompPos = bs.basePos.clone().add(bs.lungeOffset);
+            spawnShockwave(stompPos, ARENA_COLORS.DUST, 2.5, {
+              startRadius: 0.65,
+              durationSec: 0.48,
+              maxOpacity: 0.35
+            });
+            emitContactOutcome(action, ['A'], state, {
+              hitStopMs: 70,
+              shake: 0.1,
+              showPopups: true,
+              effectFn: (_ts, _as, _st, impactPos) => {
+                spawnParticles(stompPos, ARENA_COLORS.DUST, 5, 3.2, { yOffset: 0.12 });
+                spawnParticles(impactPos, ARENA_COLORS.DUST, 3, 2.6, { yOffset: 0.12 });
+              }
+            });
+          }
+        });
+
+        phases.push({
+          name: 'strike_2',
+          ms: 150,
+          hitStopMs: 0,
+          compressible: null,
+          onUpdate: (u) => {
+            if (!missA && (perA.damage || 0) > 0) {
+              const amp = (perA.blocked || 0) > 0 ? 0.06 : 0.12;
+              slots.A.hopY = amp * Math.sin(u * Math.PI);
+              slots.A.rollZ = -0.06 * Math.sin(u * Math.PI * 2);
+            }
+          },
+          onExit: () => {
+            slots.A.hopY = 0;
+            slots.A.rollZ = 0;
+          }
+        });
+
+        phases.push({
+          name: 'contact_2',
+          ms: 0,
+          hitStopMs: missB ? 0 : 75,
+          compressible: null,
+          onEnter: () => {
+            emitContactOutcome(action, ['B'], state, {
+              hitStopMs: 75,
+              shake: 0.08,
+              showPopups: true,
+              effectFn: (_ts, _as, _st, impactPos) => {
+                spawnParticles(impactPos, ARENA_COLORS.DUST, 4, 2.6, { yOffset: 0.12 });
+              }
+            });
+          }
+        });
+
+        phases.push({
+          name: 'recoil',
+          ms: 200,
+          hitStopMs: 0,
+          compressible: 'move',
+          onUpdate: (u, elapsedMs) => {
+            const scT = Math.min(1, elapsedMs / 120);
+            bs.squashScale.lerp(new THREE.Vector3(1, 1, 1), scT);
+            bs.pitchX = THREE.MathUtils.lerp(0.08, 0, easeOutQuad(u));
+            if (!missB && (perB.damage || 0) > 0) {
+              const amp = (perB.blocked || 0) > 0 ? 0.06 : 0.12;
+              slots.B.hopY = amp * Math.sin(u * Math.PI);
+              slots.B.rollZ = 0.06 * Math.sin(u * Math.PI * 2);
+            }
+          },
+          onExit: () => {
+            bs.pitchX = 0;
+            bs.squashScale.set(1, 1, 1);
+            slots.B.hopY = 0;
+            slots.B.rollZ = 0;
+          }
+        });
+      } else if (style === 'tail') {
+        // tail: 1 cú quét đuôi rộng liền mạch qua trước cả 2 đội, 2 contact cách nhau 150 ms (Phe A rồi Phe B)
+        phases.push({
+          name: 'windup',
+          ms: 240,
+          hitStopMs: 0,
+          compressible: null,
+          onEnter: () => {
+            switchSlotAnimation(bs, false, 1.0);
+          },
+          onUpdate: (u) => {
+            const e = easeOutQuad(u);
+            bs.spinY = 0.62 * e;
+            bs.squashScale.set(1.03, 0.96, 0.98);
+          }
+        });
+
+        phases.push({
+          name: 'strike_1',
+          ms: 75,
+          hitStopMs: 0,
+          compressible: null,
+          onEnter: () => {
+            evolifeSfx.attack(cid);
+          },
+          onUpdate: (u) => {
+            bs.spinY = THREE.MathUtils.lerp(0.62, 0.25, u);
+            bs.lungeOffset.x = THREE.MathUtils.lerp(state.midApproach.x, state.contactA.x * 0.45, u);
+            bs.squashScale.set(1.04, 0.98, 1.04);
+          }
+        });
+
+        phases.push({
+          name: 'contact_1',
+          ms: 0,
+          hitStopMs: missA ? 0 : 60,
+          compressible: null,
+          onEnter: () => {
+            emitContactOutcome(action, ['A'], state, {
+              hitStopMs: 60,
+              shake: 0.06,
+              showPopups: true,
+              effectFn: (_ts, _as, _st, impactPos) => {
+                spawnParticles(impactPos, ARENA_COLORS.DUST, 4, 3.4);
+              }
+            });
+          }
+        });
+
+        phases.push({
+          name: 'strike_2',
+          ms: 150,
+          hitStopMs: 0,
+          compressible: null,
+          onEnter: () => {
+            evolifeSfx.playSlashImpact(0.75);
+          },
+          onUpdate: (u) => {
+            // Tiếp tục cùng 1 cú quét sang phải quệt trúng Phe B sau 150 ms
+            bs.spinY = THREE.MathUtils.lerp(0.25, -0.28, u);
+            bs.lungeOffset.x = THREE.MathUtils.lerp(state.contactA.x * 0.45, state.contactB.x * 0.45, u);
+            if (!missA && (perA.damage || 0) > 0) {
+              const lat = ((perA.blocked || 0) > 0 ? 0.15 : 0.3) * Math.sin(u * Math.PI);
+              slots.A.lungeOffset.set(-lat, 0, 0);
+              slots.A.rollZ = -0.15 * Math.sin(u * Math.PI);
+            }
+          },
+          onExit: () => {
+            slots.A.lungeOffset.set(0, 0, 0);
+            slots.A.rollZ = 0;
+          }
+        });
+
+        phases.push({
+          name: 'contact_2',
+          ms: 0,
+          hitStopMs: missB ? 0 : 70,
+          compressible: null,
+          onEnter: () => {
+            emitContactOutcome(action, ['B'], state, {
+              hitStopMs: 70,
+              shake: 0.06,
+              showPopups: true,
+              effectFn: (_ts, _as, _st, impactPos) => {
+                spawnParticles(impactPos, ARENA_COLORS.DUST, 4, 3.4);
+              }
+            });
+          }
+        });
+
+        phases.push({
+          name: 'recoil',
+          ms: 180,
+          hitStopMs: 0,
+          compressible: 'move',
+          onUpdate: (u, elapsedMs) => {
+            const scT = Math.min(1, elapsedMs / 120);
+            bs.squashScale.lerp(new THREE.Vector3(1, 1, 1), scT);
+            bs.spinY = THREE.MathUtils.lerp(-0.28, -0.45, easeOutQuad(u));
+            if (!missB && (perB.damage || 0) > 0) {
+              const lat = ((perB.blocked || 0) > 0 ? 0.15 : 0.3) * Math.sin(easeOutQuad(u) * Math.PI);
+              slots.B.lungeOffset.set(lat, 0, 0);
+              slots.B.rollZ = 0.15 * Math.sin(easeOutQuad(u) * Math.PI);
+            }
+          },
+          onExit: () => {
+            bs.squashScale.set(1, 1, 1);
+            slots.B.lungeOffset.set(0, 0, 0);
+            slots.B.rollZ = 0;
+          }
+        });
+      } else {
+        // bite & heavy_bite: 2 cú đớp liên tiếp cách nhau 150 ms (Phe A rồi Phe B)
+        const isHeavy = style === 'heavy_bite';
+        const jawOpenRad = isHeavy ? 0.6 : 0.45;
+        const pushDist = isHeavy ? 0.35 : 0.25;
+        const tiltDeg = isHeavy ? 12 : 8;
+
+        phases.push({
+          name: 'windup',
+          ms: isHeavy ? 360 : 250,
+          hitStopMs: 0,
+          compressible: null,
+          onEnter: () => {
+            switchSlotAnimation(bs, false, 1.0);
+            state.windupOffset.copy(state.midApproach).addScaledVector(state.dir, isHeavy ? -0.3 : -0.24);
+          },
+          onUpdate: (u) => {
+            const e = easeOutQuad(u);
+            bs.lungeOffset.lerpVectors(state.midApproach, state.windupOffset, e);
+            bs.yawOverride = lerpYaw(state.midYaw, state.yawA, e);
+            bs.pitchX = (isHeavy ? -0.14 : -0.18) * e;
+            bs.hopY = isHeavy ? -0.06 * e : 0;
+            bs.jawAngle = jawOpenRad * e;
+            bs.squashScale.set(isHeavy ? 1.05 : 1.03, isHeavy ? 0.93 : 0.95, 0.96);
+            if (isHeavy) {
+              bs.boneHeadRoll = Math.sin(u * Math.PI * 4) * 0.13;
+              bs.boneHeadYaw = Math.sin(u * Math.PI * 2) * 0.08;
+            }
+          },
+          onExit: () => {
+            bs.boneHeadRoll = 0;
+            bs.boneHeadYaw = 0;
+          }
+        });
+
+        phases.push({
+          name: 'strike_1',
+          ms: isHeavy ? 130 : 115,
+          hitStopMs: 0,
+          compressible: null,
+          onEnter: () => {
+            evolifeSfx.attack(cid);
+          },
+          onUpdate: (u) => {
+            const e = easeOutCubic(u);
+            bs.lungeOffset.lerpVectors(state.windupOffset, state.contactA, e);
+            bs.pitchX = THREE.MathUtils.lerp(isHeavy ? -0.14 : -0.18, isHeavy ? 0.25 : 0.22, e);
+            bs.hopY = THREE.MathUtils.lerp(isHeavy ? -0.06 : 0, 0, e);
+            bs.jawAngle = jawOpenRad;
+            bs.squashScale.set(0.97, 1.02, 1.08);
+          }
+        });
+
+        phases.push({
+          name: 'contact_1',
+          ms: 0,
+          hitStopMs: missA ? 0 : isHeavy ? 85 : 65,
+          compressible: null,
+          onEnter: () => {
+            bs.jawSnapFrom = bs.jawAngle;
+            bs.jawSnapElapsedMs = 0;
+            bs.jawSnapDurMs = 40;
+            emitContactOutcome(action, ['A'], state, {
+              hitStopMs: isHeavy ? 85 : 65,
+              shake: isHeavy ? 0.07 : 0.05,
+              showPopups: true,
+              effectFn: (_ts, _as, _st, impactPos) => {
+                spawnParticles(impactPos, ARENA_COLORS.DUST, isHeavy ? 5 : 4, 3.6);
+                if (isHeavy) {
+                  spawnParticles(impactPos, ARENA_COLORS.DUST_DARK, 2, 4.0, {
+                    minSize: 0.08,
+                    maxSize: 0.11
+                  });
+                }
+              }
+            });
+          }
+        });
+
+        phases.push({
+          name: 'strike_2',
+          ms: 150,
+          hitStopMs: 0,
+          compressible: null,
+          onEnter: () => {
+            evolifeSfx.attack(cid);
+          },
+          onUpdate: (u) => {
+            // Cú đớp thứ 2 cách cú đầu đúng 150 ms, xoay cổ và lao hàm sang chạm thân Phe B
+            const e = easeOutCubic(u);
+            bs.lungeOffset.lerpVectors(state.contactA, state.contactB, e);
+            bs.yawOverride = lerpYaw(state.yawA, state.yawB, e);
+            bs.hopY = Math.sin(u * Math.PI) * 0.12;
+            bs.pitchX = THREE.MathUtils.lerp(-0.12, isHeavy ? 0.25 : 0.22, u);
+            bs.jawAngle = THREE.MathUtils.lerp(0.14, jawOpenRad, Math.min(1, u * 1.5));
+            applyRecoilOne('A', pushDist, tiltDeg, Math.sin(u * Math.PI));
+          },
+          onExit: () => {
+            bs.hopY = 0;
+            slots.A.lungeOffset.set(0, 0, 0);
+            slots.A.pitchX = 0;
+            slots.A.rollZ = 0;
+          }
+        });
+
+        phases.push({
+          name: 'contact_2',
+          ms: 0,
+          hitStopMs: missB ? 0 : isHeavy ? 105 : 70,
+          compressible: null,
+          onEnter: () => {
+            bs.jawSnapFrom = bs.jawAngle;
+            bs.jawSnapElapsedMs = 0;
+            bs.jawSnapDurMs = 40;
+            emitContactOutcome(action, ['B'], state, {
+              hitStopMs: isHeavy ? 105 : 70,
+              shake: isHeavy ? 0.08 : 0.05,
+              showPopups: true,
+              effectFn: (_ts, _as, _st, impactPos) => {
+                spawnParticles(impactPos, ARENA_COLORS.DUST, isHeavy ? 5 : 4, 3.6);
+                if (isHeavy) {
+                  spawnParticles(impactPos, ARENA_COLORS.DUST_DARK, 2, 4.0, {
+                    minSize: 0.08,
+                    maxSize: 0.11
+                  });
+                }
+              }
+            });
+          }
+        });
+
+        phases.push({
+          name: 'recoil',
+          ms: 210,
+          hitStopMs: 0,
+          compressible: 'move',
+          onUpdate: (u, elapsedMs) => {
+            const scT = Math.min(1, elapsedMs / 120);
+            bs.squashScale.lerp(new THREE.Vector3(1, 1, 1), scT);
+            bs.pitchX = THREE.MathUtils.lerp(isHeavy ? 0.25 : 0.22, 0.03, easeOutQuad(u));
+            applyRecoilOne('B', pushDist, tiltDeg, Math.sin(easeOutQuad(u) * Math.PI));
+          },
+          onExit: () => {
+            bs.jawAngle = 0;
+            bs.squashScale.set(1, 1, 1);
+            slots.B.lungeOffset.set(0, 0, 0);
+            slots.B.pitchX = 0;
+            slots.B.rollZ = 0;
+          }
+        });
+      }
+
+      phases.push({
+        name: 'return',
+        ms: style === 'stomp' ? 340 : 400,
+        hitStopMs: 0,
+        compressible: 'move',
+        onEnter: () => {
+          state.returnFromOffset.copy(bs.lungeOffset);
+          state.returnStartSpinY = bs.spinY;
+          state.returnStartYaw = bs.yawOverride ?? bs.facingYaw;
+          switchSlotAnimation(bs, true, 1.4);
+          slots.A.yawOverride = null;
+          slots.B.yawOverride = null;
+        },
+        onUpdate: (u, elapsedMs) => {
+          const e = easeInOutSine(u);
+          bs.lungeOffset.copy(state.returnFromOffset).multiplyScalar(1 - e);
+          bs.hopY = Math.abs(Math.sin(u * Math.PI * 2)) * 0.14;
+          bs.pitchX = THREE.MathUtils.lerp(bs.pitchX, 0, e);
+          const rotT = Math.min(1, elapsedMs / 300);
+          bs.spinY = THREE.MathUtils.lerp(state.returnStartSpinY || 0, 0, easeOutQuad(rotT));
+          bs.yawOverride = lerpYaw(state.returnStartYaw, bs.facingYaw, easeOutQuad(rotT));
+        },
+        onExit: () => {
+          bs.lungeOffset.set(0, 0, 0);
+          bs.hopY = 0;
+          bs.pitchX = 0;
+          bs.spinY = 0;
+          bs.rollZ = 0;
+          bs.yawOverride = null;
+          bs.mode = 'idle';
+          switchSlotAnimation(bs, false, 1.0);
+        }
+      });
 
       return phases;
     };
@@ -3413,19 +4463,42 @@ const LanBattleArena3D = ({
           hitStopMs: 0,
           compressible: null,
           onEnter: () => {
+            // Mục 5: Boss gục không bắn hạt lúc đầu; đổ nghiêng rollZ -> 1.25 trong 600ms (easeInQuad), lún 0.25
             const bs = slots.BOSS;
-            bs.mode = 'defeated';
-            bs.modeTime = 0;
+            bs.mode = 'timeline';
+            switchSlotAnimation(bs, false, 1.0);
             bs.shieldActive = false;
             bs.shieldTimer = 0;
             bs.shieldMesh.visible = false;
-            spawnParticles(bs.basePos, 0xa8a29e, 10, 3.6);
-            pushPopup('BOSS', 'Hạ gục', '', '#f59e0b', false);
+            camState.shake = 0.08;
+            pushPopup('BOSS', 'Hạ gục', '', ARENA_COLORS.BOSS, false);
           },
           onUpdate: (u) => {
-            const e = u * u;
+            const e = easeInQuad(u);
             slots.BOSS.rollZ = 1.25 * e;
             slots.BOSS.hopY = -0.25 * e;
+          },
+          onExit: () => {
+            // 10 hạt bụi đúng lúc chạm đất (mục 5)
+            spawnParticles(slots.BOSS.basePos, ARENA_COLORS.DUST, 10, 2.8, { yOffset: 0.14 });
+          }
+        },
+        {
+          name: 'boss_fade',
+          ms: 500,
+          hitStopMs: 0,
+          compressible: null,
+          onUpdate: (u) => {
+            // Thu nhỏ dần trong 500 ms trước khi sang ô mới (mục 5)
+            const s = THREE.MathUtils.lerp(1, 0.04, easeInQuad(u));
+            slots.BOSS.squashScale.set(s, s, s);
+            slots.BOSS.hopY = -0.25 - 0.18 * easeInQuad(u);
+          },
+          onExit: () => {
+            slots.BOSS.squashScale.set(1, 1, 1);
+            slots.BOSS.mode = 'defeated';
+            slots.BOSS.root.visible = false;
+            slots.BOSS.ringMesh.visible = false;
           }
         }
       ];
@@ -3658,6 +4731,8 @@ const LanBattleArena3D = ({
             act.phases = createGuardPhases(act);
           } else if (act.kind === 'special' || act.kind === 'boss_special') {
             act.phases = createSpecialPhases(act);
+          } else if (act.actor === 'BOSS' && act.kind === 'melee') {
+            act.phases = createBossNormalPhases(act);
           } else {
             act.phases = createMeleePhases(act);
           }

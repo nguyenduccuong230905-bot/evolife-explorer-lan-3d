@@ -44,7 +44,36 @@ const TARGET_HFOV_DEG = 76;
 const ROLL_RAD = THREE.MathUtils.degToRad(6);
 const PITCH_RAD = THREE.MathUtils.degToRad(5);
 
-const DICE_FACES = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+// Bản đồ vị trí chấm đen trên lưới 3x3 (0..8) cho xúc xắc vẽ bằng CSS (mục 8: bỏ ký tự Unicode xúc xắc và emoji)
+const DICE_PIP_CELLS = {
+  1: [4],
+  2: [0, 8],
+  3: [0, 4, 8],
+  4: [0, 2, 6, 8],
+  5: [0, 2, 4, 6, 8],
+  6: [0, 2, 3, 5, 6, 8]
+};
+
+const DieFaceCSS = ({ value = 1, rolling = false, idx = 0 }) => {
+  const safeVal = ((Math.max(1, Number(value) || 1) - 1) % 6) + 1;
+  const activeCells = DICE_PIP_CELLS[safeVal] || DICE_PIP_CELLS[1];
+  const tiltDeg = rolling ? (idx % 2 === 0 ? -7 : 7) : 0;
+  return (
+    <div
+      style={{ transform: tiltDeg ? `rotate(${tiltDeg}deg)` : undefined }}
+      className="w-7 h-7 rounded-[5px] bg-[#e7e5e4] p-[4px] grid grid-cols-3 grid-rows-3 place-items-center shadow-sm transition-transform duration-75"
+    >
+      {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((cell) => (
+        <span
+          key={cell}
+          className={`w-[5px] h-[5px] rounded-full ${
+            activeCells.includes(cell) ? 'bg-[#1c1917]' : 'bg-transparent'
+          }`}
+        />
+      ))}
+    </div>
+  );
+};
 
 const ARENA_COLORS = {
   A: '#ef4444',
@@ -177,6 +206,41 @@ function formatSpecialPillText(actorLabel, skillName) {
   return `${raw.slice(0, 31).trimEnd()}…`;
 }
 
+function formatMarchPillText(nextBoss) {
+  const tileIdx = nextBoss?.tileIndex || 1;
+  const rawName = String(nextBoss?.name || 'Quái thú')
+    .replace(/\s*\([^)]*\)\s*/g, ' ')
+    .trim();
+  const words = rawName.split(/\s+/).filter(Boolean);
+  const isAsciiWord = (w) => /^[A-Za-z0-9-]+$/.test(w);
+
+  let shortSpecies = rawName;
+  if (words.length >= 2) {
+    const first = words[0];
+    const last = words[words.length - 1];
+    const secondLast = words[words.length - 2];
+    if (isAsciiWord(first) && first.length >= 7) {
+      shortSpecies = first;
+    } else if (isAsciiWord(secondLast) && isAsciiWord(last) && secondLast.length >= 4 && last.length >= 4) {
+      shortSpecies = `${secondLast} ${last}`;
+    } else if (isAsciiWord(last) && last.length >= 6) {
+      shortSpecies = last;
+    } else if (words.length > 3) {
+      shortSpecies = words.slice(-3).join(' ');
+    }
+  }
+
+  const text = `Tiến tới ô ${tileIdx} · ${shortSpecies}`;
+  if (text.length <= 32) return text;
+  return `${text.slice(0, 31).trimEnd()}…`;
+}
+
+function formatDiceResultSummary(diceArr = [], tierCode = 1) {
+  const sum = (diceArr || []).reduce((acc, n) => acc + (Number(n) || 0), 0);
+  const tierLabel = tierCode >= 3 ? 'Chí mạng' : tierCode === 2 ? 'Mạnh' : 'Yếu';
+  return `Tổng ${sum} · ${tierLabel}`;
+}
+
 function disposeObjectMaterials(root) {
   if (!root) return;
   root.traverse((child) => {
@@ -203,6 +267,7 @@ const LanBattleArena3D = ({
 }) => {
   const mountRef = useRef(null);
   const ctxRef = useRef(null);
+  const popupDomMapRef = useRef(new Map());
   const lastBattleKeyRef = useRef(null);
   const timeScaleRef = useRef(timeScale);
   const showPhaseDebugRef = useRef(showPhaseDebug);
@@ -304,7 +369,7 @@ const LanBattleArena3D = ({
     const tileMatEven = new THREE.MeshStandardMaterial({ color: '#455945', roughness: 0.84 });
     const tileMatOdd = new THREE.MeshStandardMaterial({ color: '#5c4b37', roughness: 0.84 });
     const borderGeo = new THREE.BoxGeometry(ROAD_WIDTH + 0.08, 0.082, 0.07);
-    const borderMat = new THREE.MeshBasicMaterial({ color: '#eab308', transparent: true, opacity: 0.44 });
+    const borderMat = new THREE.MeshBasicMaterial({ color: ARENA_COLORS.BOSS, transparent: true, opacity: 0.36 });
     const curbGeo = new THREE.BoxGeometry(0.18, 0.14, TILE_LEN);
     const curbMat = new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.65 });
 
@@ -338,12 +403,12 @@ const LanBattleArena3D = ({
     const postGeo = new THREE.BoxGeometry(0.26, 3.15, 0.26);
     const postMat = new THREE.MeshStandardMaterial({ color: '#64748b', metalness: 0.5, roughness: 0.45 });
     const hazardGeo = new THREE.BoxGeometry(0.08, 0.3, 0.44);
-    const hazardMat = new THREE.MeshBasicMaterial({ color: '#facc15' });
+    const hazardMat = new THREE.MeshBasicMaterial({ color: ARENA_COLORS.BOSS });
     const lampCapGeo = new THREE.CylinderGeometry(0.16, 0.2, 0.14, 10);
     const lampCapMat = new THREE.MeshStandardMaterial({ color: '#334155', metalness: 0.6, roughness: 0.4 });
     const lampBulbGeo = new THREE.SphereGeometry(0.13, 10, 10);
-    const lampRedMat = new THREE.MeshBasicMaterial({ color: '#ef4444' });
-    const lampWarmMat = new THREE.MeshBasicMaterial({ color: '#fde047' });
+    const lampRedMat = new THREE.MeshBasicMaterial({ color: ARENA_COLORS.A });
+    const lampWarmMat = new THREE.MeshBasicMaterial({ color: ARENA_COLORS.BOSS });
     const wireGeo = new THREE.CylinderGeometry(0.022, 0.022, FENCE_STEP, 6);
     wireGeo.rotateX(Math.PI / 2);
     const wireMat = new THREE.MeshBasicMaterial({ color: '#94a3b8' });
@@ -389,8 +454,24 @@ const LanBattleArena3D = ({
     const sharedRingGeo = new THREE.RingGeometry(0.85, 1.0, 36);
     const sharedShieldGeo = new THREE.SphereGeometry(1.0, 32, 16);
     const sharedParticleGeo = new THREE.OctahedronGeometry(1.0, 0);
-    const sharedShockwaveGeo = new THREE.RingGeometry(0.84, 1.0, 36);
+    const sharedShockwaveGeo = new THREE.RingGeometry(0.9, 1.0, 40);
     const sharedSlashGeo = new THREE.BoxGeometry(1.4, 0.04, 0.03);
+    // Dùng chung đúng 1 material cho mỗi màu hạt (mục 7.3)
+    const sharedParticleMats = new Map();
+    const getSharedParticleMat = (colorHex) => {
+      const key = String(colorHex);
+      if (!sharedParticleMats.has(key)) {
+        sharedParticleMats.set(
+          key,
+          new THREE.MeshBasicMaterial({
+            color: colorHex,
+            transparent: true,
+            opacity: 0.8
+          })
+        );
+      }
+      return sharedParticleMats.get(key);
+    };
 
     const createPad = (pos, ringHex, shieldHex, radius = 1.12) => {
       const ringMat = new THREE.MeshBasicMaterial({
@@ -598,12 +679,13 @@ const LanBattleArena3D = ({
     const particles = [];
     const shockwaves = [];
     const activePopups = [];
+    const tmpProjVec = new THREE.Vector3();
 
     const clearEffectArrays = () => {
       for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
         scene.remove(p.mesh);
-        if (p.mesh.material?.dispose) p.mesh.material.dispose();
+        if (p.ownMaterial && p.mesh.material?.dispose) p.mesh.material.dispose();
       }
       particles.length = 0;
 
@@ -628,35 +710,39 @@ const LanBattleArena3D = ({
         maxSize = 0.11,
         lifeSec = 0.5,
         startOpacity = 0.8,
-        biasVel = null
+        biasVel = null,
+        noGravity = false
       } = opts;
+      // Mục 7.3: tốc độ x 0.6, kích thước 0.06–0.11, sống 0.5s, dùng chung 1 geometry và 1 material mỗi màu
+      const effSpeed = speed * 0.6;
+      const sharedMat = getSharedParticleMat(colorHex);
       for (let i = 0; i < count; i++) {
-        const mat = new THREE.MeshBasicMaterial({
-          color: colorHex,
-          transparent: true,
-          opacity: startOpacity
-        });
-        const m = new THREE.Mesh(sharedParticleGeo, mat);
+        const m = new THREE.Mesh(sharedParticleGeo, sharedMat);
         const sz = minSize + Math.random() * Math.max(0.005, maxSize - minSize);
         m.scale.setScalar(sz);
         m.position.set(
-          pos.x + (Math.random() - 0.5) * 0.35,
-          pos.y + yOffset + (Math.random() - 0.5) * 0.15,
-          pos.z + (Math.random() - 0.5) * 0.35
+          pos.x + (Math.random() - 0.5) * 0.3,
+          pos.y + yOffset + (Math.random() - 0.5) * 0.14,
+          pos.z + (Math.random() - 0.5) * 0.3
         );
         const vel = new THREE.Vector3(
-          (Math.random() - 0.5) * speed,
-          Math.random() * (speed * 0.65) + 0.85,
-          (Math.random() - 0.5) * speed
+          (Math.random() - 0.5) * effSpeed,
+          noGravity
+            ? 0.55 + Math.random() * 0.35
+            : Math.random() * (effSpeed * 0.75) + 0.75,
+          (Math.random() - 0.5) * effSpeed
         );
-        if (biasVel) vel.add(biasVel);
+        if (biasVel) vel.addScaledVector(biasVel, 0.6);
         scene.add(m);
         particles.push({
           mesh: m,
           vel,
+          baseSize: sz,
           life: lifeSec,
           maxLife: lifeSec,
-          startOpacity
+          startOpacity,
+          noGravity,
+          ownMaterial: false
         });
       }
     };
@@ -672,11 +758,13 @@ const LanBattleArena3D = ({
         durationSec = 0.45,
         maxOpacity = 0.35
       } = opts;
+      const clampedEnd = Math.min(3.0, endRadius);
+      const clampedOp = Math.min(0.35, maxOpacity);
       const mat = new THREE.MeshBasicMaterial({
         color: colorHex,
         side: THREE.DoubleSide,
         transparent: true,
-        opacity: maxOpacity
+        opacity: clampedOp
       });
       const mesh = new THREE.Mesh(sharedShockwaveGeo, mat);
       mesh.rotation.x = -Math.PI / 2;
@@ -688,8 +776,8 @@ const LanBattleArena3D = ({
         life: durationSec,
         maxLife: durationSec,
         startRadius,
-        endRadius,
-        maxOpacity
+        endRadius: clampedEnd,
+        maxOpacity: clampedOp
       });
     };
 
@@ -707,31 +795,86 @@ const LanBattleArena3D = ({
       particles.push({
         mesh: slash,
         vel: new THREE.Vector3(0, 0.12, 0),
+        baseSize: 1,
         life: 0.14,
         maxLife: 0.14,
         startOpacity: 0.5,
         noGravity: true,
-        noSpin: true
+        noSpin: true,
+        ownMaterial: true
       });
     };
 
-    const pushPopup = (slotKey, title, subtitle = '', color = '#facc15', big = false) => {
+    // Tính vị trí đỉnh hộp bao trên đầu sinh vật trong không gian 3D để neo popup số (mục 6)
+    const getSlotHeadWorldPos = (slotKey) => {
+      const s = slots[slotKey] || slots.BOSS;
+      const yaw = s.yawOverride !== null ? s.yawOverride : s.facingYaw;
+      const headLead = Math.min(0.45, (s.combatFrontZ || 0.7) * 0.22);
+      const topY = Math.max(0.55, (s.modelHeight || 1.1) + 0.18);
+      return new THREE.Vector3(
+        s.root.position.x + Math.sin(yaw) * headLead,
+        Math.max(0.3, s.basePos.y + topY),
+        s.root.position.z + Math.cos(yaw) * headLead
+      );
+    };
+
+    const projectPopupScreenPos = (p) => {
+      const w = Math.max(1, container.clientWidth);
+      const h = Math.max(1, container.clientHeight);
+      camera.updateMatrixWorld();
+      tmpProjVec.copy(p.anchorWorld).project(camera);
+      const xPx = THREE.MathUtils.clamp((tmpProjVec.x * 0.5 + 0.5) * w, 42, Math.max(46, w - 42));
+      const yBasePx = THREE.MathUtils.clamp((-tmpProjVec.y * 0.5 + 0.5) * h, 36, Math.max(40, h - 24));
+      const progress = THREE.MathUtils.clamp(p.elapsedMs / p.durationMs, 0, 1);
+      // Mục 6: bay lên 28 px và mờ dần trong 800 ms (ease-out)
+      const floatUpPx = 28 * easeOutQuad(progress);
+      const yPx = yBasePx - floatUpPx - p.stackOffsetPx;
+      const opacity = 1 - easeInQuad(progress);
+      return { xPx, yPx, opacity };
+    };
+
+    // Mục 6: Neo số trên đầu con vật, sống 800 ms, số sau đẩy số trước lên >= 22 px, tối đa 3 số mỗi con
+    const pushPopup = (
+      slotKey,
+      mainText,
+      subInline = '',
+      color = ARENA_COLORS.NEUTRAL,
+      isCrit = false
+    ) => {
       const id = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-      const leftPct = slotKey === 'A' ? 31 : slotKey === 'B' ? 69 : 50;
-      const topPct = (slotKey === 'BOSS' ? 24 : 52) + Math.random() * 5;
-      activePopups.push({
-        id,
-        leftPct,
-        topPct,
-        title,
-        subtitle,
-        color,
-        big,
-        remainingMs: 1450
-      });
-      if (activePopups.length > 8) {
-        activePopups.splice(0, activePopups.length - 8);
+      const pushStepPx = isCrit ? 28 : 22;
+
+      const sameSlot = [];
+      for (const existing of activePopups) {
+        if (existing.slotKey === slotKey) {
+          // Nếu popup trước là chữ lớn 26 px thì đẩy ít nhất 28 px để không bao giờ đè chữ (sửa lỗi "Hạ gục" đè số)
+          existing.stackOffsetPx += Math.max(pushStepPx, existing.isCrit ? 28 : 22);
+          sameSlot.push(existing);
+        }
       }
+      // Giữ tối đa 3 số trên cùng một con vật
+      while (sameSlot.length >= 3) {
+        const oldest = sameSlot.shift();
+        const idx = activePopups.indexOf(oldest);
+        if (idx !== -1) activePopups.splice(idx, 1);
+      }
+
+      const anchorWorld = getSlotHeadWorldPos(slotKey);
+      const entry = {
+        id,
+        slotKey,
+        anchorWorld,
+        mainText: String(mainText || ''),
+        subInline: String(subInline || ''),
+        color,
+        isCrit: Boolean(isCrit),
+        elapsedMs: 0,
+        durationMs: 800,
+        stackOffsetPx: 0,
+        initPos: { xPx: 0, yPx: 0, opacity: 1 }
+      };
+      entry.initPos = projectPopupScreenPos(entry);
+      activePopups.push(entry);
       setPopups([...activePopups]);
     };
 
@@ -1040,7 +1183,10 @@ const LanBattleArena3D = ({
       dimElapsedMs: 0,
       nudgeActor: null,
       nudgeAmount: 0,
-      specialBannerMs: 0
+      combatActor: null,
+      combatMidpoint: null,
+      specialBannerMs: 0,
+      marchBannerMs: 0
     };
 
     const boardState = {
@@ -1063,20 +1209,6 @@ const LanBattleArena3D = ({
       const maxHeadH = Math.max(1.25, slots.A.modelHeight || 1.15, slots.B.modelHeight || 1.15);
       const backCamY = Math.max(3.75, maxHeadH + 1.95);
 
-      if (mode === 'closeupA') {
-        const p = slots.A.basePos;
-        return {
-          pos: new THREE.Vector3(p.x + 1.75, 1.95, p.z + 3.2),
-          look: new THREE.Vector3(p.x, 1.05, p.z - 0.25)
-        };
-      }
-      if (mode === 'closeupB') {
-        const p = slots.B.basePos;
-        return {
-          pos: new THREE.Vector3(p.x - 1.75, 1.95, p.z + 3.2),
-          look: new THREE.Vector3(p.x, 1.05, p.z - 0.25)
-        };
-      }
       if (mode === 'closeupBoss') {
         const p = slots.BOSS.basePos;
         const bossH = slots.BOSS.modelHeight || 1.2;
@@ -1099,10 +1231,19 @@ const LanBattleArena3D = ({
       const basePos = new THREE.Vector3(0, backCamY, leadZ + 6.85);
       const baseLook = new THREE.Vector3(0, 0.56, leadZ - 1.95);
       if (camState.nudgeActor && slots[camState.nudgeActor] && camState.nudgeAmount > 0) {
-        // Mục 4 & 9: Special của người chơi chỉ nhích camera vào 8% về phía người đánh lúc gồng
+        // Mục 4 & 9: Special của người chơi chỉ nhích camera vào 8% về phía người đánh lúc gồng (không cắt cận cảnh)
         const ap = slots[camState.nudgeActor].basePos;
         basePos.lerp(new THREE.Vector3(ap.x, backCamY * 0.9, ap.z + 2.4), camState.nudgeAmount);
         baseLook.lerp(new THREE.Vector3(ap.x, 0.85, ap.z - 0.9), camState.nudgeAmount * 1.4);
+      } else if (camState.combatActor && slots[camState.combatActor]) {
+        // Mục 9: Khi một phe ra đòn, camera dời 15% về phía bên phe đó, nhìn vào điểm giữa strikePoint và mục tiêu
+        const ap = slots[camState.combatActor].basePos;
+        const sideAnchor = new THREE.Vector3(ap.x * 1.65, backCamY * 0.96, leadZ + 6.25);
+        basePos.lerp(sideAnchor, 0.15);
+        if (camState.combatMidpoint) {
+          const mp = camState.combatMidpoint;
+          baseLook.lerp(new THREE.Vector3(mp.x * 0.65, 0.68, mp.z), 0.45);
+        }
       }
       return { pos: basePos, look: baseLook };
     };
@@ -1179,7 +1320,10 @@ const LanBattleArena3D = ({
       camState.dimElapsedMs = 0;
       camState.nudgeActor = null;
       camState.nudgeAmount = 0;
+      camState.combatActor = null;
+      camState.combatMidpoint = null;
       camState.specialBannerMs = 0;
+      camState.marchBannerMs = 0;
       camState.shake = 0;
       camState.viewMode = 'followBack';
 
@@ -1337,12 +1481,16 @@ const LanBattleArena3D = ({
         const pt = (action.perTargetResults && action.perTargetResults[tk]) || res;
         return (pt.damage || 0) > 0 || (pt.blocked || 0) > 0;
       });
+      const anyCrit = targetKeys.some((tk) => {
+        const pt = (action.perTargetResults && action.perTargetResults[tk]) || res;
+        return Boolean(pt.crit);
+      });
 
       camState.dimTarget = 0;
       camState.nudgeAmount = 0;
       camState.nudgeActor = null;
       timelineState.hitStopRemainingMs = anyConnected ? hitStopMs : 0;
-      camState.shake = anyConnected ? shake + (res.crit ? 0.03 : 0) : 0;
+      camState.shake = anyConnected ? shake + (anyCrit ? 0.03 : 0) : 0;
 
       for (const tk of targetKeys) {
         const ts = slots[tk];
@@ -1377,31 +1525,45 @@ const LanBattleArena3D = ({
 
         if (!showPopups) continue;
 
-        if (perTarget.stun) {
-          pushPopup(tk, 'Choáng', '', ARENA_COLORS.BOSS, false);
-        } else if (isMiss) {
+        if (isMiss) {
           pushPopup(tk, 'Hụt', '', ARENA_COLORS.DUST, false);
         } else if (isFullBlock) {
           evolifeSfx.shield();
           pushPopup(tk, 'Chặn', '', ARENA_COLORS.DUST, false);
         } else if (blk > 0) {
+          // Mục 6: Bị chặn một phần -> "-60" trắng kèm "(chặn 40)" nhỏ màu xám cùng 1 dòng
           evolifeSfx.shield();
-          pushPopup(tk, `-${dmg} (chặn ${blk})`, '', ARENA_COLORS.NEUTRAL, false);
+          pushPopup(tk, `-${dmg}`, `(chặn ${blk})`, ARENA_COLORS.NEUTRAL, false);
         } else {
+          // Mục 6: Trúng -> 20px semibold trắng; Chí mạng / xuyên giáp -> 26px bold hổ phách
+          const critHit = Boolean(perTarget.crit);
           pushPopup(
             tk,
             `-${dmg}`,
             '',
-            perTarget.crit ? ARENA_COLORS.BOSS : ARENA_COLORS.NEUTRAL,
-            Boolean(perTarget.crit || action.kind === 'special' || action.kind === 'boss_special')
+            critHit ? ARENA_COLORS.BOSS : ARENA_COLORS.NEUTRAL,
+            critHit
           );
+        }
+
+        if (perTarget.stun) {
+          pushPopup(tk, 'Choáng', '', ARENA_COLORS.BOSS, false);
         }
       }
 
       if (showPopups && (!state || !state.actorSelfPopupsShown)) {
         if (state) state.actorSelfPopupsShown = true;
         if (res.healed > 0) {
+          // Mục 6: Hồi máu -> 4 hạt xanh lá nhỏ bay lên chậm + "+45" xanh lá
           evolifeSfx.heal();
+          const healPos = atkSlot.basePos.clone().add(atkSlot.lungeOffset);
+          spawnParticles(healPos, ARENA_COLORS.HEAL, 4, 1.1, {
+            yOffset: 0.45,
+            minSize: 0.05,
+            maxSize: 0.08,
+            lifeSec: 0.75,
+            noGravity: true
+          });
           pushPopup(action.actor, `+${res.healed}`, '', ARENA_COLORS.HEAL, false);
         }
         if (res.counterTaken > 0) {
@@ -1530,7 +1692,7 @@ const LanBattleArena3D = ({
 
       const phases = [];
 
-      // 1. Thẻ xúc xắc 900 ms (650 ms lăn + 250 ms chốt)
+      // 1. Thẻ xúc xắc 900 ms (650 ms lăn + 250 ms chốt; mục 8: vẽ bằng CSS ở phía đội cược)
       if (isDice && res.dice) {
         phases.push({
           name: 'dice_roll',
@@ -1539,13 +1701,29 @@ const LanBattleArena3D = ({
           compressible: null,
           onEnter: () => {
             evolifeSfx.diceRoll();
+            state.lastDiceTick = -1;
             setDiceRollCard({
               team: action.actor,
               rolling: true,
-              dice: [1, 4, 6],
-              apSpent: res.dice.apSpent,
-              damage: res.damage
+              dice: [2, 5, 3],
+              tierCode: diceTier
             });
+          },
+          onUpdate: (_u, elapsedMs) => {
+            const tick = Math.floor(elapsedMs / 90);
+            if (tick !== state.lastDiceTick) {
+              state.lastDiceTick = tick;
+              setDiceRollCard({
+                team: action.actor,
+                rolling: true,
+                dice: [
+                  ((tick * 2) % 6) + 1,
+                  ((tick * 3 + 2) % 6) + 1,
+                  ((tick * 5 + 4) % 6) + 1
+                ],
+                tierCode: diceTier
+              });
+            }
           }
         });
         phases.push({
@@ -1558,8 +1736,7 @@ const LanBattleArena3D = ({
               team: action.actor,
               rolling: false,
               dice: res.dice.dice,
-              apSpent: res.dice.apSpent,
-              damage: res.damage
+              tierCode: diceTier
             });
           }
         });
@@ -1596,7 +1773,7 @@ const LanBattleArena3D = ({
           state.attackerYaw = g.attackerYaw;
 
           if (baseStyle === 'stomp') {
-            state.approachDest.copy(g.contactOffset).multiplyScalar(0.4);
+            state.approachDest.copy(g.contactOffset).multiplyScalar(0.72);
           } else if (baseStyle === 'tail') {
             // Đứng lệch sang hông-trước mục tiêu và xoay hông để cú quét đuôi +1.2 rad quệt trúng thân mục tiêu
             const tailSideDist = g.tgtBodyHalfW + (atkSlot.combatTailZ || 0.9) * 0.58 - 0.08;
@@ -1622,6 +1799,14 @@ const LanBattleArena3D = ({
           state.approachSteps = 0;
           atkSlot.yawOverride = state.attackerYaw;
           switchSlotAnimation(atkSlot, true, 1.6);
+
+          // Mục 9: Dời camera 15% về phía phe ra đòn, nhìn vào điểm giữa strikePoint và mục tiêu
+          if (action.actor === 'A' || action.actor === 'B') {
+            const strikeWorld = atkSlot.basePos.clone().add(state.contactOffset);
+            const tgtSlot = slots[targetKeys[0]] || slots.BOSS;
+            camState.combatActor = action.actor;
+            camState.combatMidpoint = strikeWorld.add(tgtSlot.basePos).multiplyScalar(0.5);
+          }
 
           for (const tk of targetKeys) {
             const ts = slots[tk];
@@ -1981,19 +2166,22 @@ const LanBattleArena3D = ({
           compressible: null,
           onEnter: () => {
             atkSlot.hopY = 0;
-            const stompGroundPos = atkSlot.basePos.clone().add(atkSlot.lungeOffset);
-            spawnShockwave(stompGroundPos, ARENA_COLORS.DUST, 2.2, {
+            const stompGroundPos = atkSlot.basePos
+              .clone()
+              .add(atkSlot.lungeOffset)
+              .addScaledVector(state.dir, (atkSlot.combatBodyFrontZ || 0.6) * 0.82);
+            spawnShockwave(stompGroundPos, ARENA_COLORS.DUST, 2.5, {
               startRadius: 0.6,
-              durationSec: 0.45,
+              durationSec: 0.48,
               maxOpacity: 0.35
             });
             emitContactOutcome(action, targetKeys, state, {
               hitStopMs: 90,
               shake: 0.1,
               showPopups: true,
-              effectFn: (ts) => {
+              effectFn: (_ts, _as, _st, impactPos) => {
                 spawnParticles(stompGroundPos, ARENA_COLORS.DUST, 6, 3.2, { yOffset: 0.12 });
-                spawnParticles(ts.basePos, ARENA_COLORS.DUST, 4, 2.6, { yOffset: 0.12 });
+                spawnParticles(impactPos, ARENA_COLORS.DUST, 4, 2.6, { yOffset: 0.12 });
               }
             });
           }
@@ -2319,6 +2507,9 @@ const LanBattleArena3D = ({
         hitStopMs: 0,
         compressible: 'move',
         onEnter: () => {
+          // Mục 9: Trở về camera mặc định ở pha return
+          camState.combatActor = null;
+          camState.combatMidpoint = null;
           state.returnFromOffset.copy(atkSlot.lungeOffset);
           state.returnStartSpinY = atkSlot.spinY;
           state.returnStartYaw = atkSlot.yawOverride ?? atkSlot.facingYaw;
@@ -2436,6 +2627,12 @@ const LanBattleArena3D = ({
           state.contactOffsetB.copy(g.contactOffset);
           state.yawA = g.attackerYaw;
           state.yawB = g.attackerYaw;
+          if (action.actor === 'A' || action.actor === 'B') {
+            const strikeWorld = atkSlot.basePos.clone().add(g.contactOffset);
+            const tgtSlot = slots[targetKeys[0]] || slots.BOSS;
+            camState.combatActor = action.actor;
+            camState.combatMidpoint = strikeWorld.add(tgtSlot.basePos).multiplyScalar(0.5);
+          }
         }
 
         for (const tk of targetKeys) {
@@ -2446,7 +2643,7 @@ const LanBattleArena3D = ({
         }
       };
 
-      const applySingleTargetRecoil = (tk, pushDist, tiltDeg, curve) => {
+      const applySingleTargetRecoil = (tk, pushDist, tiltDeg, curve, uRaw = 0.5) => {
         const ts = slots[tk];
         if (!ts) return;
         const perTarget = (action.perTargetResults && action.perTargetResults[tk]) || res;
@@ -2454,7 +2651,8 @@ const LanBattleArena3D = ({
         const effPush = (perTarget.blocked || 0) > 0 ? pushDist * 0.5 : pushDist;
         ts.lungeOffset.copy(state.dir).multiplyScalar(effPush * curve);
         if (perTarget.stun) {
-          ts.rollZ = THREE.MathUtils.degToRad(15) * Math.sin(curve * Math.PI * 2);
+          // Mục 6: Choáng -> nghiêng 15° rồi lắc 2 lần
+          ts.rollZ = THREE.MathUtils.degToRad(15) * Math.sin(uRaw * Math.PI * 4);
         } else {
           const tiltRad = THREE.MathUtils.degToRad(tiltDeg);
           ts.pitchX = -tiltRad * curve;
@@ -2476,9 +2674,14 @@ const LanBattleArena3D = ({
           atkSlot.pitchX = THREE.MathUtils.lerp(atkSlot.pitchX, 0, easeOutQuad(u) * 0.4);
           atkSlot.hopY = THREE.MathUtils.lerp(atkSlot.hopY, 0, easeOutQuad(u));
 
+          if (res.counterTaken > 0) {
+            const backAmt = Math.sin(u * Math.PI) * 0.22;
+            atkSlot.lungeOffset.copy(state.returnFromOffset).addScaledVector(state.dir, -backAmt);
+          }
+
           const curve = Math.sin(easeOutQuad(u) * Math.PI);
           for (const tk of recoilTargets) {
-            applySingleTargetRecoil(tk, pushDist, tiltDeg, curve);
+            applySingleTargetRecoil(tk, pushDist, tiltDeg, curve, u);
           }
         },
         onExit: () => {
@@ -2503,6 +2706,8 @@ const LanBattleArena3D = ({
         hitStopMs: 0,
         compressible: 'move',
         onEnter: () => {
+          camState.combatActor = null;
+          camState.combatMidpoint = null;
           state.returnFromOffset.copy(atkSlot.lungeOffset);
           state.returnStartYaw = atkSlot.yawOverride ?? atkSlot.facingYaw;
           switchSlotAnimation(atkSlot, true, 1.45);
@@ -3175,8 +3380,19 @@ const LanBattleArena3D = ({
           onEnter: () => {
             const g = computeStrikeGeometry(atkSlot, targetKeys, 'weapon_head', 0.08);
             orientCombatants(g, 'weapon_head', 0.08);
-            state.approachDest.copy(g.contactOffset).multiplyScalar(0.45);
-            switchSlotAnimation(atkSlot, true, 1.45);
+            if (isMulti) {
+              // Sửa lỗi Boss Brachiosaurus (ô 14) dậm quá xa: tiến ~75% quãng đường để chân trước áp sát (~1.15 đơn vị trước hàng A-B) và vòng bụi r=3 lan qua chân cả 2 phe
+              const frontFootLead = (atkSlot.combatBodyFrontZ || 1.1) * 0.82;
+              const stompTravel = THREE.MathUtils.clamp(
+                g.totalDist - frontFootLead - 1.15,
+                g.totalDist * 0.58,
+                g.totalDist - 0.9
+              );
+              state.approachDest.copy(g.dir).multiplyScalar(stompTravel);
+            } else {
+              state.approachDest.copy(g.contactOffset).multiplyScalar(0.72);
+            }
+            switchSlotAnimation(atkSlot, true, 1.55);
           },
           onUpdate: (u) => {
             const e = easeInOutQuad(u);
@@ -3232,7 +3448,10 @@ const LanBattleArena3D = ({
           compressible: null,
           onEnter: () => {
             atkSlot.hopY = 0;
-            const slamPos = atkSlot.basePos.clone().add(atkSlot.lungeOffset);
+            const slamPos = atkSlot.basePos
+              .clone()
+              .add(atkSlot.lungeOffset)
+              .addScaledVector(state.dir, (atkSlot.combatBodyFrontZ || 1.0) * 0.82);
             spawnShockwave(slamPos, ARENA_COLORS.DUST, 3.0, {
               startRadius: 0.7,
               durationSec: 0.55,
@@ -3662,15 +3881,19 @@ const LanBattleArena3D = ({
         getImpactPos: null
       };
 
-      const applyRecoilOne = (tk, pushDist, tiltDeg, curve) => {
+      const applyRecoilOne = (tk, pushDist, tiltDeg, curve, uRaw = 0.5) => {
         const ts = slots[tk];
         const pt = tk === 'A' ? perA : perB;
         if (!ts || (pt.damage || 0) === 0) return;
         const eff = (pt.blocked || 0) > 0 ? pushDist * 0.5 : pushDist;
         ts.lungeOffset.copy(state.dir).multiplyScalar(eff * curve);
-        const tiltRad = THREE.MathUtils.degToRad(tiltDeg);
-        ts.pitchX = -tiltRad * curve;
-        ts.rollZ = (tk === 'A' ? -1 : 1) * tiltRad * 0.55 * curve;
+        if (pt.stun) {
+          ts.rollZ = THREE.MathUtils.degToRad(15) * Math.sin(uRaw * Math.PI * 4);
+        } else {
+          const tiltRad = THREE.MathUtils.degToRad(tiltDeg);
+          ts.pitchX = -tiltRad * curve;
+          ts.rollZ = (tk === 'A' ? -1 : 1) * tiltRad * 0.55 * curve;
+        }
       };
 
       const phases = [];
@@ -3696,7 +3919,15 @@ const LanBattleArena3D = ({
           state.contactB.copy(gB.contactOffset);
 
           if (style === 'stomp') {
-            state.midApproach.copy(gMid.contactOffset).multiplyScalar(0.45);
+            // Sửa lỗi Boss loài cổ dài (Brachiosaurus ô 14) dậm từ quá xa:
+            // cho Boss tiến ~75% quãng đường để chân trước đặt sát (~1.15 đơn vị trước hàng A-B, cách chân mỗi phe ~1.81 đơn vị) và vòng bụi r=2.5 lan trọn qua chân cả 2 phe
+            const frontFootLead = (bs.combatBodyFrontZ || 1.1) * 0.82;
+            const stompTravel = THREE.MathUtils.clamp(
+              gMid.totalDist - frontFootLead - 1.15,
+              gMid.totalDist * 0.58,
+              gMid.totalDist - 0.9
+            );
+            state.midApproach.copy(gMid.dir).multiplyScalar(stompTravel);
           } else if (style === 'tail') {
             state.midApproach.copy(gMid.contactOffset);
           } else if (style === 'ram') {
@@ -4022,10 +4253,13 @@ const LanBattleArena3D = ({
           compressible: null,
           onEnter: () => {
             bs.hopY = 0;
-            const stompPos = bs.basePos.clone().add(bs.lungeOffset);
+            const stompPos = bs.basePos
+              .clone()
+              .add(bs.lungeOffset)
+              .addScaledVector(state.dir, (bs.combatBodyFrontZ || 1.0) * 0.82);
             spawnShockwave(stompPos, ARENA_COLORS.DUST, 2.5, {
               startRadius: 0.65,
-              durationSec: 0.48,
+              durationSec: 0.5,
               maxOpacity: 0.35
             });
             emitContactOutcome(action, ['A'], state, {
@@ -4423,9 +4657,12 @@ const LanBattleArena3D = ({
             }
             if (res.healed > 0) {
               evolifeSfx.heal();
-              spawnParticles(s.basePos, ARENA_COLORS.HEAL, 4, 1.4, {
+              spawnParticles(s.basePos, ARENA_COLORS.HEAL, 4, 1.1, {
                 yOffset: 0.45,
-                lifeSec: 0.65
+                minSize: 0.05,
+                maxSize: 0.08,
+                lifeSec: 0.75,
+                noGravity: true
               });
               pushPopup(action.actor, `+${res.healed}`, '', ARENA_COLORS.HEAL, false);
             }
@@ -4479,8 +4716,13 @@ const LanBattleArena3D = ({
             slots.BOSS.hopY = -0.25 * e;
           },
           onExit: () => {
-            // 10 hạt bụi đúng lúc chạm đất (mục 5)
+            // 10 hạt bụi + vòng bụi mỏng mặt đất đúng lúc Boss chạm đất (mục 5 & 7.4)
             spawnParticles(slots.BOSS.basePos, ARENA_COLORS.DUST, 10, 2.8, { yOffset: 0.14 });
+            spawnShockwave(slots.BOSS.basePos, ARENA_COLORS.DUST, 2.1, {
+              startRadius: 0.6,
+              durationSec: 0.45,
+              maxOpacity: 0.32
+            });
           }
         },
         {
@@ -4548,9 +4790,10 @@ const LanBattleArena3D = ({
             }
 
             setMarchBanner({
-              killWinner: br.killWinner,
-              nextBoss: br.nextBoss
+              text: formatMarchPillText(br.nextBoss)
             });
+            // Mục 8: Nhãn hành quân hiện tối đa 1.2 s
+            camState.marchBannerMs = 1150;
           }
         });
 
@@ -4924,6 +5167,94 @@ const LanBattleArena3D = ({
     };
 
     if (import.meta.env.DEV && typeof window !== 'undefined') {
+      const stepSeekVisuals = (stepSec) => {
+        if (stepSec <= 0) return;
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.life -= stepSec;
+          if (p.life <= 0) {
+            scene.remove(p.mesh);
+            if (p.ownMaterial && p.mesh.material?.dispose) p.mesh.material.dispose();
+            particles.splice(i, 1);
+            continue;
+          }
+          if (!p.noGravity) p.vel.y -= 9.8 * stepSec;
+          p.mesh.position.addScaledVector(p.vel, stepSec);
+          const lifeRatio = Math.max(0, p.life / p.maxLife);
+          if (p.ownMaterial) {
+            p.mesh.material.opacity = lifeRatio * (p.startOpacity ?? 0.5);
+          } else {
+            p.mesh.scale.setScalar((p.baseSize || 0.08) * Math.pow(lifeRatio, 0.55));
+          }
+        }
+        for (let i = shockwaves.length - 1; i >= 0; i--) {
+          const sw = shockwaves[i];
+          sw.life -= stepSec;
+          if (sw.life <= 0) {
+            scene.remove(sw.mesh);
+            if (sw.mesh.material?.dispose) sw.mesh.material.dispose();
+            shockwaves.splice(i, 1);
+            continue;
+          }
+          const progress = 1 - sw.life / sw.maxLife;
+          const r = THREE.MathUtils.lerp(
+            sw.startRadius ?? 0.6,
+            sw.endRadius ?? 2.2,
+            easeOutQuad(progress)
+          );
+          sw.mesh.scale.setScalar(r);
+          sw.mesh.material.opacity = (1 - progress) * (sw.maxOpacity ?? 0.35);
+        }
+        if (activePopups.length > 0) {
+          let removed = false;
+          for (let i = activePopups.length - 1; i >= 0; i--) {
+            activePopups[i].elapsedMs += stepSec * 1000;
+            if (activePopups[i].elapsedMs >= activePopups[i].durationMs) {
+              activePopups.splice(i, 1);
+              removed = true;
+            }
+          }
+          if (removed) setPopups([...activePopups]);
+        }
+        for (const key of ['A', 'B']) {
+          const s = slots[key];
+          if (s.mode === 'march') {
+            s.modeTime += stepSec;
+            const localT = s.modeTime - s.marchDelay;
+            const totalWalkTime = s.marchTotalSteps * s.marchStepDur;
+            if (localT <= 0) {
+              s.marchZOverride = s.marchStartZ;
+              s.hopY = 0;
+            } else if (localT < totalWalkTime) {
+              const rawStep = localT / s.marchStepDur;
+              const stepIdx = Math.floor(rawStep);
+              const u = rawStep - stepIdx;
+              const smoothU = u * u * (3 - 2 * u);
+              s.marchZOverride = s.marchStartZ - (stepIdx + smoothU) * s.marchStepLen;
+              s.hopY = Math.sin(u * Math.PI) * 0.25;
+            } else {
+              s.marchZOverride = null;
+              s.hopY = 0;
+            }
+          }
+        }
+      };
+
+      const syncSlotTransformsNow = () => {
+        for (const key of ['A', 'B', 'BOSS']) {
+          const s = slots[key];
+          s.root.position.copy(s.basePos);
+          if (s.marchZOverride !== null) s.root.position.z = s.marchZOverride;
+          s.root.position.add(s.lungeOffset);
+          s.root.position.z += s.enterOffsetZ;
+          s.root.position.y += s.hopY;
+          const targetYaw = s.yawOverride !== null ? s.yawOverride : s.facingYaw;
+          s.root.rotation.set(0, targetYaw, 0);
+          s.animPivot.rotation.set(s.pitchX, s.spinY, s.rollZ);
+          s.animPivot.scale.copy(s.squashScale);
+        }
+      };
+
       const seekToPhase = (targetPhaseName, progressU = 0.85) => {
         if (!timelineState.queue.length) return false;
         timelineState.paused = false;
@@ -4945,6 +5276,7 @@ const LanBattleArena3D = ({
           if (!timelineState.phaseEntered) {
             timelineState.phaseEntered = true;
             timelineState.phaseElapsedMs = 0;
+            syncSlotTransformsNow();
             if (ph.onEnter) ph.onEnter(ph);
           }
 
@@ -4960,10 +5292,13 @@ const LanBattleArena3D = ({
               const clampedU = THREE.MathUtils.clamp(progressU, 0, 1);
               timelineState.phaseElapsedMs = dur * clampedU;
               if (ph.onUpdate) ph.onUpdate(clampedU, timelineState.phaseElapsedMs, 0.016);
+              stepSeekVisuals((dur * clampedU) / 1000);
             }
+            syncSlotTransformsNow();
             // Đồng bộ tức thì camera & ánh sáng của pha vừa nhảy tới trước khi đóng băng frame
             camState.dimCurrent = camState.dimTarget;
-            const snapLeadZ = 0.5 * (slots.A.basePos.z + slots.B.basePos.z);
+            const snapLeadZ = 0.5 * (slots.A.root.position.z + slots.B.root.position.z);
+            floorMesh.position.z = snapLeadZ - 16;
             const snapView = computeViewTargets(camState.viewMode, snapLeadZ);
             camera.position.copy(snapView.pos);
             camState.targetPos.copy(snapView.pos);
@@ -4975,7 +5310,10 @@ const LanBattleArena3D = ({
           }
 
           const dur = Math.max(0, ph.ms || 0);
-          if (dur > 0 && ph.onUpdate) ph.onUpdate(1, dur, 0.016);
+          if (dur > 0) {
+            if (ph.onUpdate) ph.onUpdate(1, dur, 0.016);
+            stepSeekVisuals(dur / 1000);
+          }
           if (ph.onExit) ph.onExit(ph);
           timelineState.hitStopRemainingMs = 0;
           timelineState.phaseIdx += 1;
@@ -5040,6 +5378,10 @@ const LanBattleArena3D = ({
     const clock = new THREE.Clock();
     const tmpQuat = new THREE.Quaternion();
     const tmpEuler = new THREE.Euler();
+    const reducedMotionQuery =
+      typeof window !== 'undefined' && window.matchMedia
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
     let simElapsed = 0;
     let rafId = 0;
 
@@ -5088,6 +5430,13 @@ const LanBattleArena3D = ({
         camState.specialBannerMs = Math.max(0, camState.specialBannerMs - dt * 1000);
         if (camState.specialBannerMs <= 0) {
           setSpecialBanner(null);
+        }
+      }
+
+      if (camState.marchBannerMs > 0) {
+        camState.marchBannerMs = Math.max(0, camState.marchBannerMs - dt * 1000);
+        if (camState.marchBannerMs <= 0) {
+          setMarchBanner(null);
         }
       }
 
@@ -5177,14 +5526,43 @@ const LanBattleArena3D = ({
             switchSlotAnimation(s, false, 1.0);
           }
         } else if (s.mode === 'victory') {
-          const bounce = Math.abs(Math.sin(simElapsed * 4.2));
-          s.hopY = bounce * 0.32;
-          s.pitchX = -0.2 * bounce;
-          s.spinY = Math.sin(simElapsed * 2.4) * 0.2;
-          s.rollZ = Math.sin(simElapsed * 4.2) * 0.08;
-          s.jawAngle = 0.4 * bounce;
+          // Mục 7.13: Đội thắng cuối trận nhảy 2 lần (0.35 rồi 0.2), gầm 1 lần, rồi đứng yên (không nhảy mãi)
+          const vt = s.modeTime;
+          switchSlotAnimation(s, false, 1.0);
+          if (vt < 0.45) {
+            const u1 = vt / 0.45;
+            const h1 = Math.sin(u1 * Math.PI);
+            s.hopY = 0.35 * h1;
+            s.pitchX = -0.18 * h1;
+            s.jawAngle = 0;
+          } else if (vt < 0.82) {
+            const u2 = (vt - 0.45) / 0.37;
+            const h2 = Math.sin(u2 * Math.PI);
+            s.hopY = 0.2 * h2;
+            s.pitchX = -0.12 * h2;
+            s.jawAngle = 0;
+          } else if (vt < 1.48) {
+            const ur = (vt - 0.82) / 0.66;
+            const rCurve = Math.sin(ur * Math.PI);
+            s.hopY = 0;
+            s.pitchX = -0.22 * rCurve;
+            s.jawAngle = 0.5 * rCurve;
+          } else {
+            s.hopY = 0;
+            s.pitchX = 0;
+            s.jawAngle = 0;
+            s.mode = 'idle';
+          }
+        } else if (s.mode === 'team_defeated') {
+          // Mục 7.12: Đội thua cuối trận gục đầu (pitchX 0.3, hopY -0.1), không bóp dẹt model
+          switchSlotAnimation(s, false, 1.0);
+          s.squashScale.set(1, 1, 1);
+          s.pitchX = THREE.MathUtils.lerp(s.pitchX, 0.3, simDt * 5);
+          s.hopY = THREE.MathUtils.lerp(s.hopY, -0.1, simDt * 5);
+          s.rollZ = THREE.MathUtils.lerp(s.rollZ, 0, simDt * 5);
+          s.jawAngle = THREE.MathUtils.lerp(s.jawAngle, 0, simDt * 8);
         } else if (s.mode === 'defeated') {
-          // Giữ tư thế đổ gục mà không bóp dẹt model
+          // Boss đổ gục không bóp dẹt model
           s.rollZ = THREE.MathUtils.lerp(s.rollZ, 1.25, simDt * 5);
           s.hopY = THREE.MathUtils.lerp(s.hopY, -0.25, simDt * 5);
         } else if (s.mode === 'idle') {
@@ -5299,20 +5677,28 @@ const LanBattleArena3D = ({
         specialSpotLight.position.set(0, 3.2, leadZ - 2.0);
       }
 
-      // 5. Camera & rung camera (vẫn rung trong lúc hit-stop, và chậm theo timeScale)
+      // 5. Camera & rung camera (mục 7.7 & 9: lerp vị trí 3.5, hướng nhìn 4.5; tắt nhanh 0.0005^dt; không rung khi lướt nhanh hoặc reduced-motion)
       const desiredView = computeViewTargets(camState.viewMode, leadZ);
       camState.targetPos.copy(desiredView.pos);
       camState.targetLook.copy(desiredView.look);
 
-      const posAlpha = 1 - Math.exp(-7.5 * dt);
-      const lookAlpha = 1 - Math.exp(-8.5 * dt);
+      const posRate = camState.viewMode === 'closeupBoss' ? 6.5 : 3.5;
+      const lookRate = camState.viewMode === 'closeupBoss' ? 7.5 : 4.5;
+      const posAlpha = 1 - Math.exp(-posRate * dt);
+      const lookAlpha = 1 - Math.exp(-lookRate * dt);
       camera.position.lerp(camState.targetPos, posAlpha);
       camState.currentLook.lerp(camState.targetLook, lookAlpha);
 
-      if (camState.shake > 0.003) {
-        camera.position.x += (Math.random() - 0.5) * camState.shake;
-        camera.position.y += (Math.random() - 0.5) * camState.shake;
-        camState.shake *= Math.pow(0.005, dt);
+      const prefersReducedMotion = Boolean(reducedMotionQuery?.matches);
+      const isCameraPanningFast = camera.position.distanceTo(camState.targetPos) > 1.65;
+      if (prefersReducedMotion) {
+        camState.shake = 0;
+      } else if (camState.shake > 0.002) {
+        if (!isCameraPanningFast) {
+          camera.position.x += (Math.random() - 0.5) * camState.shake;
+          camera.position.y += (Math.random() - 0.5) * camState.shake;
+        }
+        camState.shake *= Math.pow(0.0005, dt);
       }
       camera.lookAt(camState.currentLook);
 
@@ -5337,21 +5723,25 @@ const LanBattleArena3D = ({
         }
       }
 
-      // 7. Hạt & vòng bụi mặt đất (dùng simDt -> đứng hình trong hit-stop, dispose material khi xoá)
+      // 7. Hạt & vòng bụi mặt đất (dùng simDt -> đứng hình trong hit-stop, dùng chung 1 material/màu)
       for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
         p.life -= simDt;
         if (p.life <= 0) {
           scene.remove(p.mesh);
-          if (p.mesh.material?.dispose) p.mesh.material.dispose();
+          if (p.ownMaterial && p.mesh.material?.dispose) p.mesh.material.dispose();
           particles.splice(i, 1);
           continue;
         }
         if (!p.noGravity) p.vel.y -= 9.8 * simDt;
         p.mesh.position.addScaledVector(p.vel, simDt);
         if (!p.noSpin) p.mesh.rotation.x += simDt * 3.5;
-        const baseOp = p.startOpacity ?? 0.8;
-        p.mesh.material.opacity = Math.max(0, (p.life / p.maxLife) * baseOp);
+        const lifeRatio = Math.max(0, p.life / p.maxLife);
+        if (p.ownMaterial) {
+          p.mesh.material.opacity = lifeRatio * (p.startOpacity ?? 0.5);
+        } else {
+          p.mesh.scale.setScalar((p.baseSize || 0.08) * Math.pow(lifeRatio, 0.55));
+        }
       }
 
       for (let i = shockwaves.length - 1; i >= 0; i--) {
@@ -5369,14 +5759,24 @@ const LanBattleArena3D = ({
         sw.mesh.material.opacity = (1 - progress) * (sw.maxOpacity ?? 0.35);
       }
 
-      // 8. Hẹn giờ popup HTML theo dt (không dùng setTimeout)
+      // 8. Popup số neo trên đầu sinh vật (800 ms, bay lên 28 px ease-out, chiếu toạ độ 3D lúc tạo qua camera mỗi frame)
       if (activePopups.length > 0) {
         let removedAny = false;
         for (let i = activePopups.length - 1; i >= 0; i--) {
-          activePopups[i].remainingMs -= dt * 1000;
-          if (activePopups[i].remainingMs <= 0) {
+          const p = activePopups[i];
+          p.elapsedMs += dt * 1000;
+          if (p.elapsedMs >= p.durationMs) {
             activePopups.splice(i, 1);
             removedAny = true;
+            continue;
+          }
+          const { xPx, yPx, opacity } = projectPopupScreenPos(p);
+          const domEl = popupDomMapRef.current.get(p.id);
+          if (domEl) {
+            domEl.style.transform = `translate3d(${xPx.toFixed(1)}px, ${yPx.toFixed(1)}px, 0) translate(-50%, -100%)`;
+            domEl.style.opacity = opacity.toFixed(3);
+          } else {
+            p.initPos = { xPx, yPx, opacity };
           }
         }
         if (removedAny) {
@@ -5459,7 +5859,8 @@ const LanBattleArena3D = ({
         padB.ringMat,
         padB.shieldMat,
         padBoss.ringMat,
-        padBoss.shieldMat
+        padBoss.shieldMat,
+        ...sharedParticleMats.values()
       ].forEach((m) => m.dispose());
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
@@ -5532,7 +5933,8 @@ const LanBattleArena3D = ({
       const otherKey = winnerTeam === 'A' ? 'B' : 'A';
       ctx.slots[winnerTeam].mode = 'victory';
       ctx.slots[winnerTeam].modeTime = 0;
-      ctx.slots[otherKey].mode = isForfeit ? 'defeated' : 'idle';
+      ctx.slots[otherKey].mode = 'team_defeated';
+      ctx.slots[otherKey].modeTime = 0;
       ctx.slots.BOSS.mode = 'defeated';
 
       ctx.camState.viewMode = winnerTeam === 'A' ? 'winA' : 'winB';
@@ -5553,47 +5955,47 @@ const LanBattleArena3D = ({
     : 100;
 
   return (
-    <div className={`relative w-full ${heightClass} rounded-2xl overflow-hidden border border-neonCyan/40 bg-[#070b14] shadow-[0_0_24px_rgba(0,245,255,0.14)]`}>
+    <div className={`relative w-full ${heightClass} rounded-2xl overflow-hidden border border-stone-700/70 bg-[#070b14] shadow-lg`}>
       <div ref={mountRef} className="w-full h-full" />
 
-      {/* Lớp phủ nhỏ "Bộ não A.I" ở góc trên-trái đấu trường */}
+      {/* Lớp phủ "Bộ não A.I" ở góc trên-trái đấu trường (mục 1.8 & 8: bỏ màu tím và bỏ emoji) */}
       {aiOverlay && !winnerTeam && (
-        <div className="absolute top-2.5 left-2.5 z-10 max-w-[290px] md:max-w-[340px] bg-slate-950/80 border border-purple-400/50 rounded-xl px-2.5 py-1.5 backdrop-blur-md pointer-events-none">
+        <div className="absolute top-2.5 left-2.5 z-10 max-w-[290px] md:max-w-[340px] bg-black/65 border border-stone-600/70 rounded-xl px-2.5 py-1.5 backdrop-blur-sm pointer-events-none">
           <div className="flex items-center justify-between gap-2">
-            <span className="font-orbitron font-bold text-[10px] text-purple-300 uppercase tracking-wide">
-              🧠 Bộ não A.I
+            <span className="font-exo font-semibold text-[11px] text-[#e7e5e4] tracking-wide">
+              Bộ não A.I
             </span>
-            <span className="px-1.5 py-0.5 rounded bg-purple-500/25 border border-purple-400/40 font-orbitron text-[9px] text-amber-200 whitespace-nowrap">
+            <span className="px-1.5 py-0.5 rounded bg-stone-800/90 border border-[#f59e0b]/50 font-exo font-semibold text-[10px] text-[#f59e0b] whitespace-nowrap">
               {aiOverlay.badge}
             </span>
           </div>
-          <p className="mt-0.5 font-exo text-[11px] text-gray-200 leading-snug line-clamp-2">
+          <p className="mt-0.5 font-exo text-[11px] text-[#a8a29e] leading-snug line-clamp-2">
             {aiOverlay.text}
           </p>
         </div>
       )}
 
-      {/* Thanh Máu & Chỉ số IQ của Boss A.I ở góc trên-phải sân 3D */}
+      {/* Thanh Máu & Chỉ số IQ của Boss A.I ở góc trên-phải sân 3D (mục 1.8 & 8: không màu tím, không emoji) */}
       {bossDisplay && !winnerTeam && (
-        <div className="absolute top-2.5 right-2.5 z-10 w-56 md:w-64 bg-slate-950/80 border border-amber-400/60 rounded-xl px-2.5 py-1.5 backdrop-blur-md pointer-events-none">
-          <div className="flex items-center justify-between gap-1.5 text-[11px] font-orbitron font-bold">
-            <span className="text-amber-300 truncate">
-              Ô #{bossDisplay.tileIndex}: {bossDisplay.icon} {bossDisplay.name}
+        <div className="absolute top-2.5 right-2.5 z-10 w-56 md:w-64 bg-black/65 border border-[#f59e0b]/60 rounded-xl px-2.5 py-1.5 backdrop-blur-sm pointer-events-none">
+          <div className="flex items-center justify-between gap-1.5 text-[11px] font-exo font-semibold">
+            <span className="text-[#f59e0b] truncate">
+              Ô {bossDisplay.tileIndex} · {bossDisplay.name}
             </span>
-            <span className="px-1.5 py-0.5 rounded bg-purple-600/40 border border-purple-400 text-[9px] text-purple-200 whitespace-nowrap">
+            <span className="px-1.5 py-0.5 rounded bg-stone-800/90 border border-stone-600 text-[10px] text-[#e7e5e4] whitespace-nowrap tabular-nums">
               IQ {bossDisplay.iqLevel}%
             </span>
           </div>
-          <div className="mt-1 flex items-center justify-between text-[10px] font-exo text-gray-300">
+          <div className="mt-1 flex items-center justify-between text-[10px] font-exo text-[#a8a29e]">
             <span className="truncate">{bossDisplay.stageLabel}</span>
-            <span className="font-orbitron font-bold text-white whitespace-nowrap tabular-nums">
+            <span className="font-semibold text-[#e7e5e4] whitespace-nowrap tabular-nums">
               {bossDisplay.currentHp}/{bossDisplay.maxHp} HP
             </span>
           </div>
-          <div className="mt-1 w-full h-2 rounded-full bg-slate-900 border border-white/15 overflow-hidden">
+          <div className="mt-1 w-full h-2 rounded-full bg-stone-900 border border-white/10 overflow-hidden">
             <div
               style={{ width: `${bossHpPct}%` }}
-              className="h-full bg-gradient-to-r from-amber-500 via-orange-500 to-red-500 transition-all duration-300"
+              className="h-full bg-[#f59e0b] transition-all duration-300"
             />
           </div>
         </div>
@@ -5602,36 +6004,32 @@ const LanBattleArena3D = ({
       {showPhaseDebug && (
         <div
           data-arena-phase="1"
-          className="absolute bottom-9 left-2.5 z-30 px-2.5 py-1 rounded-lg bg-slate-950/85 border border-cyan-400/50 font-mono text-[11px] text-cyan-200 pointer-events-none"
+          className="absolute bottom-9 left-2.5 z-30 px-2.5 py-1 rounded-lg bg-black/75 border border-stone-600 font-mono text-[11px] text-[#e7e5e4] pointer-events-none"
         >
           {phaseDebugLabel}
         </div>
       )}
 
-      {/* Hộp lăn 3 Viên Xúc Xắc Gambling */}
+      {/* Thẻ 3 mặt xúc xắc vẽ bằng CSS ở phía đội đang cược (mục 8) */}
       {diceRollCard && (
-        <div data-arena-dice="1" className="absolute inset-0 z-30 flex items-center justify-center pointer-events-none">
-          <div className="px-6 py-4 rounded-3xl bg-slate-950/90 border-2 border-amber-400 shadow-[0_0_40px_rgba(251,191,36,0.65)] text-center space-y-1.5 animate-fade-in-up">
-            <div className="text-xs font-orbitron font-bold text-amber-300 uppercase tracking-widest">
-              🎲 PHE {diceRollCard.team} TẤT TAY {diceRollCard.apSpent} AP — XÚC XẮC ĐỊNH MỆNH!
-            </div>
-            <div className="flex items-center justify-center gap-3 py-1">
-              {diceRollCard.dice.map((val, idx) => (
-                <div
-                  key={idx}
-                  className={`w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-300 to-orange-500 text-slate-950 font-black text-3xl flex items-center justify-center shadow-lg ${
-                    diceRollCard.rolling ? 'animate-spin' : 'scale-110'
-                  }`}
-                >
-                  {diceRollCard.rolling ? '🎲' : DICE_FACES[(val - 1) % 6]}
-                </div>
-              ))}
-            </div>
-            {!diceRollCard.rolling && (
-              <div className="font-orbitron font-black text-sm text-white">
-                KẾT QUẢ: [{diceRollCard.dice.join(' · ')}] → {diceRollCard.damage} SÁT THƯƠNG!
-              </div>
-            )}
+        <div
+          data-arena-dice="1"
+          style={{
+            borderColor: diceRollCard.team === 'B' ? ARENA_COLORS.B : ARENA_COLORS.A
+          }}
+          className={`absolute bottom-[4.5rem] z-30 ${
+            diceRollCard.team === 'B' ? 'right-3' : 'left-3'
+          } px-3 py-2 rounded-xl bg-black/70 border backdrop-blur-sm pointer-events-none flex flex-col items-center gap-1.5`}
+        >
+          <div className="flex items-center gap-1.5">
+            {diceRollCard.dice.map((val, idx) => (
+              <DieFaceCSS key={idx} value={val} rolling={diceRollCard.rolling} idx={idx} />
+            ))}
+          </div>
+          <div className="font-exo font-semibold text-xs text-[#e7e5e4] tabular-nums whitespace-nowrap">
+            {diceRollCard.rolling
+              ? `Phe ${diceRollCard.team} đang gieo…`
+              : formatDiceResultSummary(diceRollCard.dice, diceRollCard.tierCode)}
           </div>
         </div>
       )}
@@ -5650,48 +6048,67 @@ const LanBattleArena3D = ({
         </div>
       )}
 
-      {/* Băng rôn Hành quân qua ô tiếp theo */}
+      {/* Nhãn Hành quân dạng viên thuốc gọn <= 1.2s (mục 8: "Tiến tới ô 7 · Stegosaurus") */}
       {marchBanner && (
-        <div data-arena-march="1" className="absolute inset-x-0 bottom-10 z-20 flex justify-center px-4 pointer-events-none">
-          <div className="px-5 py-2 rounded-2xl bg-emerald-950/90 border border-emerald-400 backdrop-blur-md text-center shadow-[0_0_24px_rgba(16,185,129,0.45)]">
-            <div className="font-orbitron font-black text-xs md:text-sm text-emerald-300">
-              Tiến sang ô #{marchBanner.nextBoss.tileIndex}: {marchBanner.nextBoss.name} (IQ {marchBanner.nextBoss.iqLevel}%)
-            </div>
+        <div data-arena-march="1" className="absolute inset-x-0 top-2.5 z-20 flex justify-center px-4 pointer-events-none">
+          <div className="px-3.5 py-1 rounded-full bg-black/60 border border-[#f59e0b] backdrop-blur-sm text-center">
+            <span className="font-exo font-semibold text-xs md:text-sm text-[#e7e5e4] tracking-wide whitespace-nowrap">
+              {marchBanner.text}
+            </span>
           </div>
         </div>
       )}
 
-      {/* Nhãn định danh vị trí Phe A bên trái, Phe B bên phải */}
+      {/* Nhãn định danh vị trí Phe A bên trái, Phe B bên phải (không dùng emoji) */}
       <div className="absolute bottom-2 left-2.5 z-10 pointer-events-none">
-        <div className="px-2 py-0.5 rounded-lg bg-slate-950/75 border border-rose-500/60 text-[10px] font-orbitron font-bold text-rose-300">
-          🔴 Phe A: {creatureA?.bieuTuong || '🦖'} {creatureA?.tenDaiDien || 'Đang chọn...'}
+        <div className="px-2.5 py-0.5 rounded-lg bg-black/65 border border-[#ef4444]/60 text-[11px] font-exo font-semibold text-[#e7e5e4] flex items-center gap-1.5">
+          <span className="inline-block w-2 h-2 rounded-full bg-[#ef4444]" />
+          <span>Phe A · {creatureA?.tenDaiDien || 'Đang chọn'}</span>
         </div>
       </div>
       <div className="absolute bottom-2 right-2.5 z-10 pointer-events-none">
-        <div className="px-2 py-0.5 rounded-lg bg-slate-950/75 border border-blue-500/60 text-[10px] font-orbitron font-bold text-blue-300">
-          🔵 Phe B: {creatureB?.bieuTuong || '🦏'} {creatureB?.tenDaiDien || 'Đang chọn...'}
+        <div className="px-2.5 py-0.5 rounded-lg bg-black/65 border border-[#3b82f6]/60 text-[11px] font-exo font-semibold text-[#e7e5e4] flex items-center gap-1.5">
+          <span className="inline-block w-2 h-2 rounded-full bg-[#3b82f6]" />
+          <span>Phe B · {creatureB?.tenDaiDien || 'Đang chọn'}</span>
         </div>
       </div>
 
+      {/* Popup số sát thương neo trên đầu sinh vật (mục 6: 20px semibold / crit 26px bold, tabular-nums, không chữ in hoa, không dòng phụ) */}
       {popups.map((p) => (
         <div
           key={p.id}
+          ref={(el) => {
+            if (el) popupDomMapRef.current.set(p.id, el);
+            else popupDomMapRef.current.delete(p.id);
+          }}
           data-arena-popup="1"
-          style={{ left: `${p.leftPct}%`, top: `${p.topPct}%` }}
-          className="absolute -translate-x-1/2 -translate-y-1/2 z-20 pointer-events-none text-center"
+          style={{
+            left: 0,
+            top: 0,
+            transform: `translate3d(${p.initPos.xPx.toFixed(1)}px, ${p.initPos.yPx.toFixed(1)}px, 0) translate(-50%, -100%)`,
+            opacity: p.initPos.opacity,
+            textShadow: '0 1px 2px rgba(0,0,0,0.6)',
+            fontVariantNumeric: 'tabular-nums'
+          }}
+          className="absolute z-20 pointer-events-none whitespace-nowrap select-none"
         >
-          <div
+          <span
             style={{ color: p.color }}
-            className={`font-orbitron font-black drop-shadow-[0_2px_8px_rgba(0,0,0,0.95)] tabular-nums ${
-              p.big ? 'text-xl md:text-3xl' : 'text-base md:text-xl'
-            }`}
+            className={
+              p.isCrit
+                ? 'font-exo text-[26px] leading-[28px] font-bold'
+                : 'font-exo text-[20px] leading-[22px] font-semibold'
+            }
           >
-            {p.title}
-          </div>
-          {p.subtitle && (
-            <div className="px-2 py-0.5 rounded bg-black/80 text-[10px] font-orbitron font-bold text-white tracking-wider">
-              {p.subtitle}
-            </div>
+            {p.mainText}
+          </span>
+          {p.subInline && (
+            <span
+              style={{ color: ARENA_COLORS.DUST }}
+              className="ml-1.5 font-exo text-[14px] leading-[20px] font-medium"
+            >
+              {p.subInline}
+            </span>
           )}
         </div>
       ))}

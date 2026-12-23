@@ -1139,11 +1139,14 @@ export default function ArenaLab() {
           <div className="flex flex-wrap items-center gap-1 pb-2 border-b border-slate-800 shrink-0">
             <span className="text-[11px] font-exo text-slate-400 mr-1">Dừng ở pha:</span>
             {[
+              { phase: 'charge', u: 0.72, label: 'charge' },
               { phase: 'approach', u: 0.55, label: 'approach' },
               { phase: 'windup', u: 0.92, label: 'windup' },
+              { phase: 'peak', u: 0.52, label: 'peak' },
               { phase: 'strike', u: 0.85, label: 'strike' },
               { phase: 'contact', u: 0, label: 'contact' },
               { phase: 'contact_2', u: 0, label: 'contact_2' },
+              { phase: 'contact_3', u: 0, label: 'contact_3' },
               { phase: 'recoil', u: 0.45, label: 'recoil' }
             ].map((p) => (
               <button

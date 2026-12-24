@@ -1334,8 +1334,15 @@ const LanBattleArena3D = ({
       switch (phase) {
         case 'charge':
         case 'boss_charge':
+          // Chỉ tiếng tụ lực; tiếng gầm tách sang pha 'call' ở mốc 200 ms của pha gồng
           timelineState.currentActionRoarPlayed = true;
-          evolifeSfx.special(info.creatureId);
+          evolifeSfx.special(null);
+          break;
+        case 'call':
+          timelineState.currentActionRoarPlayed = true;
+          if (info.creatureId) {
+            evolifeSfx.playCreatureRoar(info.creatureId, 0.92);
+          }
           break;
         case 'strike': {
           const roarCid = timelineState.currentActionRoarPlayed ? null : info.creatureId;
@@ -1817,6 +1824,12 @@ const LanBattleArena3D = ({
         atkSlot.jawAngle = 0.45 * e;
         atkSlot.rollZ = Math.sin(elapsedMs * 0.001 * Math.PI * 2 * 18) * 0.03;
         atkSlot.squashScale.set(1 + 0.02 * e, 1 - 0.04 * e, 1 - 0.02 * e);
+
+        // Mốc 200 ms của pha gồng: tiếng gầm cre.<id>.call (combat-feel mục 4, sound-design mục 5.1)
+        if (!state.chargeRoarFired && elapsedMs >= Math.min(200, chargeMs * 0.6)) {
+          state.chargeRoarFired = true;
+          onPhase('call', buildPhaseInfo(action));
+        }
       },
       onExit: () => {
         atkSlot.rollZ = 0;

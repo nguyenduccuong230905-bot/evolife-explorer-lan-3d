@@ -65,6 +65,50 @@ export function getCreatureSoundUrls(creatureId) {
   return ['/sounds/T-rex/T-rex roar.mp3'];
 }
 
+// Các file tiếng sinh vật to nhỏ chênh nhau tới ~17 dB (file 'T-rex roar.mp3' còn bị vỡ tiếng).
+// Đã đo từng file bằng ffmpeg (bộ lọc ebur128, chuẩn EBU R128) ngày 24/12/2026: file nào có mức to nhất
+// (cửa sổ 400 ms) vượt -18 LUFS thì giảm đúng phần vượt (dB) ở bảng dưới; file nhỏ hơn giữ nguyên.
+const CREATURE_SOUND_GAIN_DB = {
+  '/sounds/T-rex/T-rex roar.mp3': -11.2, // Tyrannosaurus rex
+  '/sounds/sfx_elevenlabs/307.mp3': -9.3, // Sagittarius A* (Supermassive Black Hole)
+  '/sounds/sfx_elevenlabs/241.mp3': -9.1, // Allosaurus fragilis
+  '/sounds/sfx_elevenlabs/230.mp3': -7.9, // Inostrancevia alexandri
+  '/sounds/sfx_elevenlabs/221.mp3': -7.7, // Stethacanthus altonensis
+  '/sounds/sfx_elevenlabs/254.mp3': -6.9, // Andrewsarchus mongoliensis, Smilodon fatalis
+  '/sounds/sfx_elevenlabs/206.mp3': -6.3, // Pikaia gracilens
+  '/sounds/sfx_elevenlabs/244.mp3': -6.3, // Diplodocus carnegii, Spinosaurus aegyptiacus
+  '/sounds/sfx_elevenlabs/310.mp3': -5.7, // Uranus
+  '/sounds/sfx_elevenlabs/309.mp3': -5.5, // Venus
+  '/sounds/T-rex/jurassic_movie_T-Rex_#1-1776418285608.mp3': -4.5, // Tyrannosaurus rex
+  '/sounds/sfx_elevenlabs/302.mp3': -4.5, // The Moon (Luna)
+  '/sounds/sfx_elevenlabs/306.mp3': -4.4, // Chicxulub Impactor
+  '/sounds/sfx_elevenlabs/237.mp3': -4.0, // Postosuchus kirkpatricki, Brachiosaurus altithorax
+  '/sounds/sfx_elevenlabs/240.mp3': -3.9, // Eudimorphodon ranzii
+  '/sounds/sfx_elevenlabs/203.mp3': -2.9, // Chemoautotrophic Archaea, Early Eukaryote, Anomalocaris canadensis
+  '/sounds/orthoceras/Jet_propulsion_water_#3-1776998951274.mp3': -2.5, // Orthoceras
+  '/sounds/sfx_elevenlabs/238.mp3': -1.4, // Shonisaurus sikanniensis, Mosasaurus hoffmannii
+  '/sounds/sfx_elevenlabs/253.mp3': -1.3, // Gastornis gigantea
+  '/sounds/Eurypterus/Eurypterus_walking_so_#1-1776995784879.mp3': -1.0, // Eurypterus remipes
+  '/sounds/Trilobite/Trilobite_walking_so_#1-1776995784879.mp3': -1.0, // Trilobite
+  '/sounds/sfx_elevenlabs/218.mp3': -0.7, // Dunkleosteus terrelli
+  '/sounds/sfx_elevenlabs/261.mp3': -0.5, // Mammuthus primigenius
+  '/sounds/sfx_elevenlabs/236.mp3': -0.4, // Plateosaurus engelhardti
+  '/sounds/sfx_elevenlabs/212.mp3': -0.2, // Promissum pulchrum
+  '/sounds/sfx_elevenlabs/214.mp3': -0.2, // Pterygotus anglicus
+  '/sounds/sfx_elevenlabs/245.mp3': -0.1, // Liopleurodon ferox
+};
+
+// Âm lượng thực khi phát 1 file tiếng sinh vật, đã trừ phần vượt mức -18 LUFS
+export function getCreatureSoundVolume(url, volume = 0.85) {
+  const gainDb = CREATURE_SOUND_GAIN_DB[url] || 0;
+  return Math.max(0, Math.min(1, volume * Math.pow(10, gainDb / 20)));
+}
+
+// Trong trận, tiếng sinh vật phát tối đa 4,5 s rồi nhỏ dần trong 0,4 s: file T-rex dài 15 s có tiếng gầm
+// thứ hai ở giây 5,5; file Bọ ba thùy, Bọ cạp biển là tiếng bò dài 14 s.
+const CREATURE_SOUND_MAX_MS = 4500;
+const CREATURE_SOUND_FADE_MS = 400;
+
 class EvoLifeSoundEngine {
   constructor() {
     this.ctx = null;
@@ -123,6 +167,8 @@ class EvoLifeSoundEngine {
       }
       audio.volume = Math.max(0, Math.min(1, volume));
       audio.currentTime = 0;
+      // Đánh số lần phát để lệnh nhỏ dần của lần trước không cắt nhầm lần phát mới
+      audio.evoPlayId = (audio.evoPlayId || 0) + 1;
       audio.play().catch(() => {});
       return audio;
     } catch {
@@ -135,7 +181,32 @@ class EvoLifeSoundEngine {
     const urls = getCreatureSoundUrls(creatureId);
     if (!urls.length) return;
     const picked = urls[Math.floor(Math.random() * urls.length)];
-    this.playMp3(picked, volume);
+    const audio = this.playMp3(picked, getCreatureSoundVolume(picked, volume));
+    if (audio) this._fadeOutAfter(audio, CREATURE_SOUND_MAX_MS, CREATURE_SOUND_FADE_MS);
+  }
+
+  // Sau maxMs thì nhỏ dần trong fadeMs rồi dừng; bỏ qua nếu file đã phát hết hoặc đã được phát lại
+  _fadeOutAfter(audio, maxMs, fadeMs) {
+    const playId = audio.evoPlayId;
+    const steps = 8;
+    setTimeout(() => {
+      if (audio.evoPlayId !== playId || audio.paused) return;
+      const startVolume = audio.volume;
+      let step = 0;
+      const timer = setInterval(() => {
+        if (audio.evoPlayId !== playId || audio.paused) {
+          clearInterval(timer);
+          return;
+        }
+        step += 1;
+        if (step >= steps) {
+          clearInterval(timer);
+          audio.pause();
+          return;
+        }
+        audio.volume = startVolume * (1 - step / steps);
+      }, fadeMs / steps);
+    }, Math.max(0, maxMs - fadeMs));
   }
 
   playSlashImpact(volume = 0.72) {

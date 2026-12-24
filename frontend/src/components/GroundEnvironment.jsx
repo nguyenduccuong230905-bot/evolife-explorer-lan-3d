@@ -17,7 +17,7 @@ import * as THREE from 'three';
 // Import các UI Component đè lên trên Canvas 3D
 import CreatureSidebar from './CreatureSidebar';
 import CreatureInfoPanel from './CreatureInfoPanel';
-import { getCreatureSoundUrls, evolifeSfx } from '../utils/evolifeSoundEngine';
+import { getCreatureSoundUrls, getCreatureSoundVolume, evolifeSfx } from '../utils/evolifeSoundEngine';
 import {
   DIORAMA_LOG_MULT,
   computeDioramaTargetLength,
@@ -771,7 +771,7 @@ const GroundEnvironment = ({ currentPeriod, onBackToGlobe, searchedCreature, tar
     const urls = getCreatureSoundUrls(selectedCreature);
     creatureSoundsRef.current = urls.map(url => {
       const a = new Audio(url);
-      a.volume = 0.85;
+      a.volume = getCreatureSoundVolume(url, 0.85); // đã trừ phần vượt mức -18 LUFS (xem evolifeSoundEngine.js)
       return a;
     });
 

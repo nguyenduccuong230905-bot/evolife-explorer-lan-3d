@@ -11,6 +11,12 @@
 // useCallback: hook ghi nhớ (memoize) hàm để tránh tạo lại hàm mỗi lần render → tối ưu hiệu suất
 import React, { useState, useEffect, useCallback } from 'react';
 import { API_BASE } from '../config/api';
+import { creaturesData } from '../data/creatures';
+
+const ALL_SYSTEM_ENTITIES = creaturesData.flatMap((group) => group.creatures || []);
+const TOTAL_SYSTEM_ENTITIES = ALL_SYSTEM_ENTITIES.length;
+const TOTAL_VIP_ENTITIES = ALL_SYSTEM_ENTITIES.filter((c) => Boolean(c.isVip)).length;
+const TOTAL_GEOLOGICAL_ERAS = creaturesData.filter((group) => group.period !== 'Cosmos').length;
 
 // === HẰNG SỐ CẤU HÌNH ===
 // API: URL gốc của tất cả endpoint admin trên backend (tự động nhận IP mạng LAN)
@@ -308,11 +314,11 @@ const AdminDashboard = ({ onClose }) => {
                       <h3 className="text-purple-400 font-orbitron text-sm font-bold mb-3">🦕 Sinh vật trong hệ thống</h3>
                       {/* Grid 3 cột con */}
                       <div className="grid grid-cols-3 gap-2 text-xs">
-                        {/* Lặp qua mảng thông tin cứng (hardcoded) về sinh vật */}
+                        {/* Số lượng thực thể, VIP và kỷ nguyên đếm trực tiếp từ dữ liệu hệ thống */}
                         {[
-                          { label: 'Tổng sinh vật', val: '18' },
-                          { label: 'Sinh vật VIP', val: '6' },
-                          { label: 'Kỷ nguyên', val: '5' },
+                          { label: 'Tổng sinh vật', val: TOTAL_SYSTEM_ENTITIES },
+                          { label: 'Sinh vật VIP', val: TOTAL_VIP_ENTITIES },
+                          { label: 'Kỷ nguyên', val: TOTAL_GEOLOGICAL_ERAS },
                         ].map((item, i) => (
                           <div key={i} className="bg-black/40 rounded-lg p-3 text-center">
                             <p className="text-gray-500">{item.label}</p>

@@ -707,6 +707,7 @@ function dispatchQuestion(room, index) {
   room.state = 'question';
   room.currentAnswers = new Map();
   room.questionStartedAt = Date.now();
+  room.pausedAt = 0;
 
   const q = room.questions[index];
   const currentBoss = getCurrentBoss(room);
@@ -1646,6 +1647,7 @@ function attachKahootLanServer(httpServer, expressApp) {
           teamHadHumans: { A: false, B: false },
           state: 'lobby',
           pausedFrom: null,
+          pausedAt: 0,
           pausedRemainingSec: 0,
           phaseEndsAt: 0,
           phaseTimer: null,
@@ -1969,8 +1971,10 @@ function attachKahootLanServer(httpServer, expressApp) {
           clearTimeout(room.phaseTimer);
           room.phaseTimer = null;
         }
+        const now = Date.now();
         room.pausedFrom = room.state;
-        room.pausedRemainingSec = Math.max(1, (room.phaseEndsAt - Date.now()) / 1000);
+        room.pausedAt = now;
+        room.pausedRemainingSec = Math.max(1, (room.phaseEndsAt - now) / 1000);
         room.state = 'paused';
 
         const pauseMsg = {
@@ -1988,7 +1992,12 @@ function attachKahootLanServer(httpServer, expressApp) {
         const room = rooms.get(ws.meta.pin);
         if (!room || ws.meta.role !== 'host' || room.state !== 'paused') return;
 
+        const pausedDurationMs = room.pausedAt > 0 ? Math.max(0, Date.now() - room.pausedAt) : 0;
         room.state = room.pausedFrom;
+        if (room.state === 'question' && room.questionStartedAt > 0) {
+          room.questionStartedAt += pausedDurationMs;
+        }
+        room.pausedAt = 0;
         const remSec = Math.max(1, room.pausedRemainingSec || 5);
         const cb = room.phaseCallback;
         room.pausedFrom = null;

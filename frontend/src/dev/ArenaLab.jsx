@@ -169,6 +169,7 @@ export default function ArenaLab() {
   const [isRunningQueue, setIsRunningQueue] = useState(false);
   const [queueProgress, setQueueProgress] = useState('');
   const [timingModalData, setTimingModalData] = useState(null);
+  const [phaseLogModalData, setPhaseLogModalData] = useState(null);
 
   const roundSeqRef = useRef(0);
   const arenaWrapRef = useRef(null);
@@ -841,6 +842,8 @@ export default function ArenaLab() {
         const sc = ALL_SCENARIOS.find((s) => s.id === id);
         if (sc) triggerScenario(sc, forceCanonical);
       },
+      getPhaseLog: () => window.__arenaDebug?.getPhaseLog?.() || [],
+      clearPhaseLog: () => window.__arenaDebug?.clearPhaseLog?.() || [],
       recordAllBaseline: (filename = 'arena-lab-baseline-all.webm') =>
         runAutomatedSequence(
           ALL_SCENARIOS.map((s) => s.id),
@@ -934,6 +937,17 @@ export default function ArenaLab() {
             className="px-3 py-1 rounded-lg border border-slate-700 bg-slate-900 hover:border-cyan-400 text-xs font-exo font-semibold text-slate-200 transition-colors"
           >
             Bảng thời gian
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              const log = window.__arenaLab?.getPhaseLog?.() || [];
+              setPhaseLogModalData(log);
+            }}
+            className="px-3 py-1 rounded-lg border border-slate-700 bg-slate-900 hover:border-cyan-400 text-xs font-exo font-semibold text-slate-200 transition-colors"
+          >
+            Nhật ký pha
           </button>
 
           <button
@@ -1199,6 +1213,43 @@ export default function ArenaLab() {
           </div>
         </aside>
       </div>
+      {/* Hộp xem Nhật ký onPhase ({ t, phase, info }) của kịch bản vừa chạy */}
+      {phaseLogModalData && (
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+          <div className="w-full max-w-4xl max-h-[88vh] bg-[#11192c] border border-cyan-500/40 rounded-2xl p-4 flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-2 shrink-0">
+              <h2 className="font-orbitron font-bold text-sm text-cyan-300">
+                Nhật ký onPhase — {activeLabelRef.current} ({phaseLogModalData.length} sự kiện)
+              </h2>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    window.__arenaLab?.clearPhaseLog?.();
+                    setPhaseLogModalData([]);
+                  }}
+                  className="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-exo text-slate-200"
+                >
+                  Xoá nhật ký
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPhaseLogModalData(null)}
+                  className="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-exo text-slate-200"
+                >
+                  Đóng
+                </button>
+              </div>
+            </div>
+            <div className="flex-1 min-h-0 overflow-y-auto rounded-xl bg-[#090e1a] border border-slate-800 p-3">
+              <pre data-arena-phase-log="1" className="font-mono text-xs text-slate-200 whitespace-pre-wrap">
+                {JSON.stringify(phaseLogModalData, null, 2)}
+              </pre>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Hộp xem Bảng thời gian console & Chẩn đoán xương */}
       {timingModalData && (
         <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">

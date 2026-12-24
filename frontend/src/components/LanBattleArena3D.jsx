@@ -20,11 +20,39 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { evolifeSfx } from '../utils/evolifeSoundEngine';
+import { creaturesData } from '../data/creatures';
 import {
   BOSS_SCALE_MULT,
   computeArenaTargetLength,
   normalizeAndOrientCreatureModel
 } from '../utils/creature3dSizing';
+
+// Tra cứu size.length_m và size.height_m từ catalog để tính sizeClass theo mục 5.4 của docs/sound-design.md
+const CATALOG_SIZE_BY_ID = new Map();
+for (const group of creaturesData) {
+  for (const cre of group.creatures || []) {
+    if (cre && cre.id != null) {
+      CATALOG_SIZE_BY_ID.set(Number(cre.id), cre.size || null);
+    }
+  }
+}
+
+function computeSizeClassFromDimensions(lengthM = 0, heightM = 0) {
+  const eff = Math.max(Number(lengthM) || 0, (Number(heightM) || 0) * 2);
+  if (eff < 0.5) return 'tiny';
+  if (eff <= 2) return 'small';
+  if (eff <= 6) return 'medium';
+  if (eff <= 16) return 'large';
+  return 'colossal';
+}
+
+function resolveCreatureSizeClass(creatureId, fallbackLengthM = 5) {
+  const catSize = creatureId != null ? CATALOG_SIZE_BY_ID.get(Number(creatureId)) : null;
+  if (catSize && (catSize.length_m != null || catSize.height_m != null)) {
+    return computeSizeClassFromDimensions(catSize.length_m, catSize.height_m);
+  }
+  return computeSizeClassFromDimensions(fallbackLengthM, 0);
+}
 
 const TILE_LEN = 1.6;
 const MARCH_STEPS = 4;
@@ -548,6 +576,8 @@ const LanBattleArena3D = ({
         squashScale: new THREE.Vector3(1, 1, 1),
         flashMeshes: [],
         flashRemainingMs: 0,
+        creatureId: null,
+        sizeClass: key === 'BOSS' ? 'large' : 'medium',
         modelUrl: null,
         appliedTargetL: 0,
         modelWidth: 1.0,
@@ -971,6 +1001,9 @@ const LanBattleArena3D = ({
     const loadCreatureIntoSlot = (slotKey, creatureInfo, withEntrance = false, entranceSec = 1.9) => {
       if (!creatureInfo || !creatureInfo.modelUrl) return;
       const s = slots[slotKey];
+      const rawCid = creatureInfo.creatureId ?? creatureInfo.maDaiDien ?? creatureInfo.id ?? null;
+      s.creatureId = rawCid != null ? Number(rawCid) : null;
+      s.sizeClass = resolveCreatureSizeClass(s.creatureId, creatureInfo.lengthM);
       const isBossSlot = slotKey === 'BOSS';
       const baseTargetL = computeArenaTargetLength(creatureInfo, isBossSlot);
       const expectedTargetL = isBossSlot ? baseTargetL * BOSS_ARENA_PRESENCE_MULT : baseTargetL;
@@ -1201,8 +1234,151 @@ const LanBattleArena3D = ({
       phaseElapsedMs: 0,
       phaseEntered: false,
       hitStopRemainingMs: 0,
+      clockMs: 0,
+      currentActionRoarPlayed: false,
+      pendingPhaseEvents: [],
+      phaseLog: [],
       paused: false,
       currentLabel: 'idle'
+    };
+
+    // ========================================================================
+    // MỤC 5.3 & 5.4 (docs/sound-design.md): ĐIỂM ĐÓN ÂM THANH THEO PHA (onPhase)
+    // Mọi âm thanh giao tranh đều phát qua hàm này từ timeline trong animate(),
+    // tuyệt đối không dùng setTimeout riêng cho âm. P3b sẽ gắn các lớp âm mới tại đây.
+    // ========================================================================
+    const buildPhaseInfo = (action, overrides = {}) => {
+      const actorKey = overrides.actor || action?.actor || 'BOSS';
+      const actorSlot = slots[actorKey] || slots.BOSS;
+      const actorCid =
+        overrides.creatureId !== undefined
+          ? overrides.creatureId
+          : action?.creatureId ?? actorSlot.creatureId ?? null;
+      const actorSizeClass =
+        overrides.sizeClass ||
+        resolveCreatureSizeClass(actorCid, action?.bossInfo?.lengthM);
+
+      const rawTargets = overrides.targets || action?.targets || [];
+      const targetKey =
+        overrides.target !== undefined
+          ? overrides.target
+          : rawTargets.length > 1
+          ? 'AB'
+          : rawTargets[0] || null;
+
+      const targetSlot =
+        targetKey && (targetKey === 'A' || targetKey === 'B' || targetKey === 'BOSS')
+          ? slots[targetKey]
+          : null;
+      const targetCid = targetSlot ? targetSlot.creatureId ?? null : null;
+      const targetSizeClass = targetSlot
+        ? targetSlot.sizeClass || resolveCreatureSizeClass(targetCid, 5)
+        : null;
+
+      const baseRes =
+        (targetSlot && action?.perTargetResults?.[targetKey]) ||
+        action?.result ||
+        {};
+
+      const dmg = Number(overrides.dmg !== undefined ? overrides.dmg : baseRes.damage ?? 0);
+      const blk = Number(overrides.blk !== undefined ? overrides.blk : baseRes.blocked ?? 0);
+      const crit = Boolean(overrides.crit !== undefined ? overrides.crit : baseRes.crit);
+      const miss = Boolean(
+        overrides.miss !== undefined
+          ? overrides.miss
+          : baseRes.miss !== undefined
+          ? baseRes.miss
+          : dmg === 0 && blk === 0 && Boolean(targetKey)
+      );
+      const healed = Number(
+        overrides.healed !== undefined
+          ? overrides.healed
+          : action?.result?.healed ?? baseRes.healed ?? 0
+      );
+      const counterTaken = Number(
+        overrides.counterTaken !== undefined
+          ? overrides.counterTaken
+          : action?.result?.counterTaken ?? baseRes.counterTaken ?? 0
+      );
+
+      const info = {
+        actor: actorKey,
+        target: targetKey,
+        animType: overrides.animType || action?.animType || 'bite',
+        creatureId: actorCid != null ? Number(actorCid) : null,
+        sizeClass: actorSizeClass,
+        dmg,
+        blk,
+        crit,
+        miss,
+        healed,
+        counterTaken
+      };
+      if (targetSlot) {
+        info.targetCreatureId = targetCid != null ? Number(targetCid) : null;
+        info.targetSizeClass = targetSizeClass;
+      }
+      return info;
+    };
+
+    const onPhase = (phase, info) => {
+      if (import.meta.env.DEV) {
+        timelineState.phaseLog.push({
+          t: Math.round(timelineState.clockMs),
+          phase,
+          info: { ...info }
+        });
+      }
+
+      // Tạm thời ánh xạ vào các hàm âm thanh hiện có (mỗi âm phát đúng 1 lần, chờ P3b gắn lớp âm mới)
+      switch (phase) {
+        case 'charge':
+        case 'boss_charge':
+          timelineState.currentActionRoarPlayed = true;
+          evolifeSfx.special(info.creatureId);
+          break;
+        case 'strike': {
+          const roarCid = timelineState.currentActionRoarPlayed ? null : info.creatureId;
+          if (roarCid) timelineState.currentActionRoarPlayed = true;
+          evolifeSfx.attack(roarCid);
+          break;
+        }
+        case 'contact':
+          if (!info.miss && info.dmg > 0) {
+            evolifeSfx.playSlashImpact(info.crit ? 0.88 : 0.75);
+          }
+          if (info.blk > 0) {
+            evolifeSfx.shield();
+          }
+          break;
+        case 'shield':
+          evolifeSfx.shield();
+          break;
+        case 'heal':
+          evolifeSfx.heal();
+          break;
+        case 'counter':
+          evolifeSfx.counter();
+          break;
+        case 'dice':
+          evolifeSfx.diceRoll();
+          break;
+        case 'march':
+          evolifeSfx.marchStep();
+          break;
+        case 'boss_appear':
+          if (info.creatureId) {
+            evolifeSfx.playCreatureRoar(info.creatureId, 0.88);
+          }
+          break;
+        case 'approach':
+        case 'windup':
+        case 'hurt':
+        case 'return':
+        case 'boss_fall':
+        default:
+          break;
+      }
     };
 
     const computeViewTargets = (mode, leadZ) => {
@@ -1305,6 +1481,8 @@ const LanBattleArena3D = ({
       timelineState.phaseElapsedMs = 0;
       timelineState.phaseEntered = false;
       timelineState.hitStopRemainingMs = 0;
+      timelineState.currentActionRoarPlayed = false;
+      timelineState.pendingPhaseEvents.length = 0;
       timelineState.paused = false;
       timelineState.currentLabel = 'idle';
 
@@ -1523,16 +1701,27 @@ const LanBattleArena3D = ({
           effectFn(ts, atkSlot, state, impactPos);
         }
 
+        // Frame đầu tiên của hit-stop: phát sự kiện contact qua onPhase (mục 5.3)
+        const targetInfo = buildPhaseInfo(action, { target: tk });
+        onPhase('contact', targetInfo);
+
+        // Hết hit-stop + 90 ms: phát sự kiện hurt qua timeline trong animate() (không dùng setTimeout)
+        if (showPopups && dmg > 0) {
+          timelineState.pendingPhaseEvents.push({
+            waitAfterHitStopMs: 90,
+            phase: 'hurt',
+            info: buildPhaseInfo(action, { target: tk })
+          });
+        }
+
         if (!showPopups) continue;
 
         if (isMiss) {
           pushPopup(tk, 'Hụt', '', ARENA_COLORS.DUST, false);
         } else if (isFullBlock) {
-          evolifeSfx.shield();
           pushPopup(tk, 'Chặn', '', ARENA_COLORS.DUST, false);
         } else if (blk > 0) {
           // Mục 6: Bị chặn một phần -> "-60" trắng kèm "(chặn 40)" nhỏ màu xám cùng 1 dòng
-          evolifeSfx.shield();
           pushPopup(tk, `-${dmg}`, `(chặn ${blk})`, ARENA_COLORS.NEUTRAL, false);
         } else {
           // Mục 6: Trúng -> 20px semibold trắng; Chí mạng / xuyên giáp -> 26px bold hổ phách
@@ -1555,7 +1744,7 @@ const LanBattleArena3D = ({
         if (state) state.actorSelfPopupsShown = true;
         if (res.healed > 0) {
           // Mục 6: Hồi máu -> 4 hạt xanh lá nhỏ bay lên chậm + "+45" xanh lá
-          evolifeSfx.heal();
+          onPhase('heal', buildPhaseInfo(action, { target: action.actor }));
           const healPos = atkSlot.basePos.clone().add(atkSlot.lungeOffset);
           spawnParticles(healPos, ARENA_COLORS.HEAL, 4, 1.1, {
             yOffset: 0.45,
@@ -1567,7 +1756,7 @@ const LanBattleArena3D = ({
           pushPopup(action.actor, `+${res.healed}`, '', ARENA_COLORS.HEAL, false);
         }
         if (res.counterTaken > 0) {
-          evolifeSfx.counter();
+          onPhase('counter', buildPhaseInfo(action, { target: action.actor }));
           pushPopup(action.actor, `-${res.counterTaken}`, '', ARENA_COLORS.A, false);
         }
         if (res.selfBacklash > 0) {
@@ -1618,8 +1807,8 @@ const LanBattleArena3D = ({
           camState.specialBannerMs = 900;
         }
 
-        // Phát âm tụ lực (tiếng gầm sinh vật tách ra đúng mốc 200ms bên dưới theo mục 4)
-        evolifeSfx.special(null);
+        // Phát âm tụ lực / gồng tuyệt kỹ qua onPhase (mục 5.1 & 6 của sound-design.md)
+        onPhase(isBossUlt ? 'boss_charge' : 'charge', buildPhaseInfo(action));
       },
       onUpdate: (u, elapsedMs) => {
         const e = easeOutQuad(u);
@@ -1628,13 +1817,6 @@ const LanBattleArena3D = ({
         atkSlot.jawAngle = 0.45 * e;
         atkSlot.rollZ = Math.sin(elapsedMs * 0.001 * Math.PI * 2 * 18) * 0.03;
         atkSlot.squashScale.set(1 + 0.02 * e, 1 - 0.04 * e, 1 - 0.02 * e);
-
-        if (!state.chargeRoarFired && elapsedMs >= Math.min(200, chargeMs * 0.6)) {
-          state.chargeRoarFired = true;
-          if (action.creatureId) {
-            evolifeSfx.playCreatureRoar(action.creatureId, 0.92);
-          }
-        }
       },
       onExit: () => {
         atkSlot.rollZ = 0;
@@ -1700,7 +1882,7 @@ const LanBattleArena3D = ({
           hitStopMs: 0,
           compressible: null,
           onEnter: () => {
-            evolifeSfx.diceRoll();
+            onPhase('dice', buildPhaseInfo(action, { animType: 'gamble_dice' }));
             state.lastDiceTick = -1;
             setDiceRollCard({
               team: action.actor,
@@ -1824,8 +2006,14 @@ const LanBattleArena3D = ({
           if (baseStyle === 'tail') {
             atkSlot.yawOverride = state.attackerYaw + state.swingSign * 1.32 * e;
           }
-          if (state.approachSteps < 1 && u >= 0.5) state.approachSteps = 1;
-          if (state.approachSteps < 2 && u >= 0.96) state.approachSteps = 2;
+          if (state.approachSteps < 1 && u >= 0.5) {
+            state.approachSteps = 1;
+            onPhase('approach', buildPhaseInfo(action));
+          }
+          if (state.approachSteps < 2 && u >= 0.96) {
+            state.approachSteps = 2;
+            onPhase('approach', buildPhaseInfo(action));
+          }
         },
         onExit: () => {
           atkSlot.hopY = 0;
@@ -1847,6 +2035,7 @@ const LanBattleArena3D = ({
           onEnter: () => {
             switchSlotAnimation(atkSlot, false, 1.0);
             state.windupOffset.copy(state.approachDest).addScaledVector(state.dir, -0.16);
+            onPhase('windup', buildPhaseInfo(action));
           },
           onUpdate: (u) => {
             const e = easeOutQuad(u);
@@ -1868,7 +2057,7 @@ const LanBattleArena3D = ({
           hitStopMs: 0,
           compressible: null,
           onEnter: () => {
-            evolifeSfx.attack(cid);
+            onPhase('strike', buildPhaseInfo(action));
             state.lungePeakOffset.copy(state.contactOffset).addScaledVector(state.dir, -0.02);
           },
           onUpdate: (u) => {
@@ -1906,7 +2095,7 @@ const LanBattleArena3D = ({
           hitStopMs: 0,
           compressible: null,
           onEnter: () => {
-            evolifeSfx.playSlashImpact(0.75);
+            onPhase('strike', buildPhaseInfo(action));
           },
           onUpdate: (u) => {
             const e = easeOutCubic(u);
@@ -2001,6 +2190,7 @@ const LanBattleArena3D = ({
             switchSlotAnimation(atkSlot, false, 1.0);
             state.windupOffset.copy(state.approachDest).addScaledVector(state.dir, -0.4);
             state.pawDustStep = 0;
+            onPhase('windup', buildPhaseInfo(action));
           },
           onUpdate: (u) => {
             const e = easeOutQuad(u);
@@ -2041,7 +2231,7 @@ const LanBattleArena3D = ({
           hitStopMs: 0,
           compressible: null,
           onEnter: () => {
-            evolifeSfx.attack(cid);
+            onPhase('strike', buildPhaseInfo(action));
             // Lao trọn tới đúng contactOffset (~1.0 đơn vị từ windupOffset) để sừng/ngà chạm thân mục tiêu
             state.lungePeakOffset.copy(state.contactOffset);
           },
@@ -2126,6 +2316,7 @@ const LanBattleArena3D = ({
           compressible: null,
           onEnter: () => {
             switchSlotAnimation(atkSlot, false, 1.0);
+            onPhase('windup', buildPhaseInfo(action));
           },
           onUpdate: (u) => {
             const e = easeOutQuad(u);
@@ -2145,7 +2336,7 @@ const LanBattleArena3D = ({
           hitStopMs: 0,
           compressible: null,
           onEnter: () => {
-            evolifeSfx.attack(cid);
+            onPhase('strike', buildPhaseInfo(action));
           },
           onUpdate: (u) => {
             const e = easeInQuad(u);
@@ -2237,6 +2428,7 @@ const LanBattleArena3D = ({
           compressible: null,
           onEnter: () => {
             switchSlotAnimation(atkSlot, false, 1.0);
+            onPhase('windup', buildPhaseInfo(action));
           },
           onUpdate: (u) => {
             const e = easeOutQuad(u);
@@ -2256,7 +2448,7 @@ const LanBattleArena3D = ({
           hitStopMs: 0,
           compressible: null,
           onEnter: () => {
-            evolifeSfx.attack(cid);
+            onPhase('strike', buildPhaseInfo(action));
           },
           onUpdate: (u) => {
             // Nửa đầu cú quét 150ms: từ -0.6 rad tới 0 rad (contact ngay giữa cú quét)
@@ -2361,6 +2553,7 @@ const LanBattleArena3D = ({
             state.windupOffset
               .copy(state.approachDest)
               .addScaledVector(state.dir, isHeavy ? -0.32 : -0.25);
+            onPhase('windup', buildPhaseInfo(action));
           },
           onUpdate: (u) => {
             const e = easeOutQuad(u);
@@ -2391,11 +2584,7 @@ const LanBattleArena3D = ({
           hitStopMs: 0,
           compressible: null,
           onEnter: () => {
-            if (!isDiceTier3) {
-              evolifeSfx.attack(cid);
-            } else {
-              evolifeSfx.playSlashImpact(0.85);
-            }
+            onPhase('strike', buildPhaseInfo(action));
             // Lao tới đúng contactOffset để hàm chạm thân mục tiêu (lấn 0.08–0.09)
             state.lungePeakOffset.copy(state.contactOffset);
           },
@@ -2534,8 +2723,14 @@ const LanBattleArena3D = ({
               easeOutQuad(spinT)
             );
           }
-          if (state.returnSteps < 1 && u >= 0.5) state.returnSteps = 1;
-          if (state.returnSteps < 2 && u >= 0.96) state.returnSteps = 2;
+          if (state.returnSteps < 1 && u >= 0.5) {
+            state.returnSteps = 1;
+            onPhase('return', buildPhaseInfo(action));
+          }
+          if (state.returnSteps < 2 && u >= 0.96) {
+            state.returnSteps = 2;
+            onPhase('return', buildPhaseInfo(action));
+          }
         },
         onExit: () => {
           atkSlot.lungeOffset.set(0, 0, 0);
@@ -2710,6 +2905,7 @@ const LanBattleArena3D = ({
           camState.combatMidpoint = null;
           state.returnFromOffset.copy(atkSlot.lungeOffset);
           state.returnStartYaw = atkSlot.yawOverride ?? atkSlot.facingYaw;
+          state.returnSteps = 0;
           switchSlotAnimation(atkSlot, true, 1.45);
           for (const tk of targetKeys) {
             const ts = slots[tk];
@@ -2722,6 +2918,14 @@ const LanBattleArena3D = ({
           atkSlot.hopY = Math.abs(Math.sin(u * Math.PI * 2)) * 0.14;
           atkSlot.pitchX = THREE.MathUtils.lerp(atkSlot.pitchX, 0, e);
           atkSlot.yawOverride = lerpYaw(state.returnStartYaw, atkSlot.facingYaw, Math.min(1, u * 1.8));
+          if (state.returnSteps < 1 && u >= 0.5) {
+            state.returnSteps = 1;
+            onPhase('return', buildPhaseInfo(action));
+          }
+          if (state.returnSteps < 2 && u >= 0.96) {
+            state.returnSteps = 2;
+            onPhase('return', buildPhaseInfo(action));
+          }
         },
         onExit: () => {
           atkSlot.lungeOffset.set(0, 0, 0);
@@ -2764,6 +2968,7 @@ const LanBattleArena3D = ({
             state.yawA = gClawA.attackerYaw;
             state.yawB = gHeadEnd.attackerYaw;
             state.approachDest.copy(gClawA.contactOffset).addScaledVector(gClawMid.dir, -0.24);
+            state.approachSteps = 0;
             switchSlotAnimation(atkSlot, true, 1.7);
           },
           onUpdate: (u) => {
@@ -2771,6 +2976,14 @@ const LanBattleArena3D = ({
             atkSlot.lungeOffset.copy(state.approachDest).multiplyScalar(e);
             atkSlot.hopY = Math.abs(Math.sin(u * Math.PI * 2)) * 0.17;
             atkSlot.yawOverride = lerpYaw(state.attackerYaw, state.yawA, e);
+            if (state.approachSteps < 1 && u >= 0.5) {
+              state.approachSteps = 1;
+              onPhase('approach', buildPhaseInfo(action));
+            }
+            if (state.approachSteps < 2 && u >= 0.96) {
+              state.approachSteps = 2;
+              onPhase('approach', buildPhaseInfo(action));
+            }
           },
           onExit: () => {
             atkSlot.hopY = 0;
@@ -2785,6 +2998,7 @@ const LanBattleArena3D = ({
           onEnter: () => {
             switchSlotAnimation(atkSlot, false, 1.0);
             state.windupOffset.copy(state.approachDest).addScaledVector(state.dir, -0.14);
+            onPhase('windup', buildPhaseInfo(action));
           },
           onUpdate: (u) => {
             const e = easeOutQuad(u);
@@ -2801,7 +3015,7 @@ const LanBattleArena3D = ({
           hitStopMs: 0,
           compressible: null,
           onEnter: () => {
-            evolifeSfx.playSlashImpact(0.75);
+            onPhase('strike', buildPhaseInfo(action, { target: firstTargets[0] }));
           },
           onUpdate: (u) => {
             const e = easeOutCubic(u);
@@ -2839,7 +3053,7 @@ const LanBattleArena3D = ({
           hitStopMs: 0,
           compressible: null,
           onEnter: () => {
-            evolifeSfx.playSlashImpact(0.8);
+            onPhase('strike', buildPhaseInfo(action, { target: firstTargets[0] }));
           },
           onUpdate: (u) => {
             const e = easeOutCubic(u);
@@ -2881,7 +3095,7 @@ const LanBattleArena3D = ({
           hitStopMs: 0,
           compressible: null,
           onEnter: () => {
-            evolifeSfx.attack(action.creatureId);
+            onPhase('strike', buildPhaseInfo(action, { target: secondTargets[0] }));
           },
           onUpdate: (u) => {
             const e = easeOutCubic(u);
@@ -2943,6 +3157,7 @@ const LanBattleArena3D = ({
             switchSlotAnimation(atkSlot, false, 1.0);
             state.windupOffset.copy(g.dir).multiplyScalar(-0.32);
             state.pawDustStep = 0;
+            onPhase('windup', buildPhaseInfo(action));
           },
           onUpdate: (u) => {
             const e = easeOutQuad(u);
@@ -2973,7 +3188,7 @@ const LanBattleArena3D = ({
           hitStopMs: 0,
           compressible: null,
           onEnter: () => {
-            evolifeSfx.attack(action.creatureId);
+            onPhase('strike', buildPhaseInfo(action, { target: firstTargets[0] }));
             state.trailStep = 0;
             switchSlotAnimation(atkSlot, true, 1.8);
           },
@@ -3034,7 +3249,7 @@ const LanBattleArena3D = ({
             hitStopMs: 0,
             compressible: null,
             onEnter: () => {
-              evolifeSfx.playSlashImpact(0.88);
+              onPhase('strike', buildPhaseInfo(action, { target: secondTargets[0] }));
             },
             onUpdate: (u) => {
               const e = easeOutCubic(u);
@@ -3090,12 +3305,17 @@ const LanBattleArena3D = ({
             state.clawContactOffsetB.copy(state.contactOffsetB);
             state.approachDest.copy(state.contactOffsetA).multiplyScalar(0.34);
             atkSlot.yawOverride = state.yawA;
+            state.approachSteps = 0;
             switchSlotAnimation(atkSlot, true, 1.9);
           },
           onUpdate: (u) => {
             const e = easeOutQuad(u);
             atkSlot.lungeOffset.copy(state.approachDest).multiplyScalar(e);
             atkSlot.hopY = Math.abs(Math.sin(u * Math.PI)) * 0.12;
+            if (state.approachSteps < 1 && u >= 0.85) {
+              state.approachSteps = 1;
+              onPhase('approach', buildPhaseInfo(action));
+            }
           },
           onExit: () => {
             atkSlot.hopY = 0;
@@ -3110,7 +3330,7 @@ const LanBattleArena3D = ({
           isArcPhase: true,
           onEnter: () => {
             switchSlotAnimation(atkSlot, false, 1.0);
-            evolifeSfx.attack(action.creatureId);
+            onPhase('windup', buildPhaseInfo(action));
           },
           onUpdate: (u) => {
             // Quỹ đạo parabol cao hopY đỉnh 1.75 trong 380ms đáp thẳng lên thân mục tiêu
@@ -3132,7 +3352,7 @@ const LanBattleArena3D = ({
           hitStopMs: 0,
           compressible: null,
           onEnter: () => {
-            evolifeSfx.playSlashImpact(0.8);
+            onPhase('strike', buildPhaseInfo(action, { target: firstTargets[0] }));
           },
           onUpdate: (u) => {
             const e = easeOutCubic(u);
@@ -3167,7 +3387,7 @@ const LanBattleArena3D = ({
           hitStopMs: 0,
           compressible: null,
           onEnter: () => {
-            evolifeSfx.playSlashImpact(0.9);
+            onPhase('strike', buildPhaseInfo(action, { target: secondTargets[0] }));
           },
           onUpdate: (u) => {
             const e = easeOutCubic(u);
@@ -3230,12 +3450,21 @@ const LanBattleArena3D = ({
             state.approachDest
               .copy(isMulti ? state.contactOffsetA : gTail.contactOffset)
               .addScaledVector(gTail.sideVec, -state.swingSign * (isMulti ? 0.05 : 0.18));
+            state.approachSteps = 0;
             switchSlotAnimation(atkSlot, true, 1.65);
           },
           onUpdate: (u) => {
             const e = easeInOutQuad(u);
             atkSlot.lungeOffset.copy(state.approachDest).multiplyScalar(e);
             atkSlot.hopY = Math.abs(Math.sin(u * Math.PI * 2)) * 0.15;
+            if (state.approachSteps < 1 && u >= 0.5) {
+              state.approachSteps = 1;
+              onPhase('approach', buildPhaseInfo(action));
+            }
+            if (state.approachSteps < 2 && u >= 0.96) {
+              state.approachSteps = 2;
+              onPhase('approach', buildPhaseInfo(action));
+            }
           },
           onExit: () => {
             atkSlot.hopY = 0;
@@ -3249,6 +3478,7 @@ const LanBattleArena3D = ({
           compressible: null,
           onEnter: () => {
             switchSlotAnimation(atkSlot, false, 1.0);
+            onPhase('windup', buildPhaseInfo(action));
           },
           onUpdate: (u) => {
             const e = easeOutQuad(u);
@@ -3263,7 +3493,7 @@ const LanBattleArena3D = ({
           hitStopMs: 0,
           compressible: null,
           onEnter: () => {
-            evolifeSfx.attack(action.creatureId);
+            onPhase('strike', buildPhaseInfo(action, { target: firstTargets[0] }));
           },
           onUpdate: (u) => {
             atkSlot.spinY = THREE.MathUtils.lerp(-0.32 * state.swingSign, Math.PI * state.swingSign, u);
@@ -3295,7 +3525,7 @@ const LanBattleArena3D = ({
           hitStopMs: 0,
           compressible: null,
           onEnter: () => {
-            evolifeSfx.playSlashImpact(0.88);
+            onPhase('strike', buildPhaseInfo(action, { target: secondTargets[0] }));
           },
           onUpdate: (u) => {
             if (isMulti) {
@@ -3392,12 +3622,21 @@ const LanBattleArena3D = ({
             } else {
               state.approachDest.copy(g.contactOffset).multiplyScalar(0.72);
             }
+            state.approachSteps = 0;
             switchSlotAnimation(atkSlot, true, 1.55);
           },
           onUpdate: (u) => {
             const e = easeInOutQuad(u);
             atkSlot.lungeOffset.copy(state.approachDest).multiplyScalar(e);
             atkSlot.hopY = Math.abs(Math.sin(u * Math.PI * 2)) * 0.12;
+            if (state.approachSteps < 1 && u >= 0.5) {
+              state.approachSteps = 1;
+              onPhase('approach', buildPhaseInfo(action));
+            }
+            if (state.approachSteps < 2 && u >= 0.96) {
+              state.approachSteps = 2;
+              onPhase('approach', buildPhaseInfo(action));
+            }
           },
           onExit: () => {
             atkSlot.hopY = 0;
@@ -3412,6 +3651,7 @@ const LanBattleArena3D = ({
           isArcPhase: true,
           onEnter: () => {
             switchSlotAnimation(atkSlot, false, 1.0);
+            onPhase('windup', buildPhaseInfo(action));
           },
           onUpdate: (u) => {
             const e = easeOutQuad(u);
@@ -3431,7 +3671,7 @@ const LanBattleArena3D = ({
           hitStopMs: 0,
           compressible: null,
           onEnter: () => {
-            evolifeSfx.attack(action.creatureId);
+            onPhase('strike', buildPhaseInfo(action, { target: firstTargets[0] }));
           },
           onUpdate: (u) => {
             const e = easeInQuad(u);
@@ -3557,6 +3797,7 @@ const LanBattleArena3D = ({
             atkSlot.yawOverride = state.yawA;
             switchSlotAnimation(atkSlot, false, 1.0);
             spawnParticles(atkSlot.basePos, ARENA_COLORS.WATER, 4, 2.8, { yOffset: 0.18 });
+            onPhase('windup', buildPhaseInfo(action));
           },
           onUpdate: (u) => {
             const e = easeInQuad(u);
@@ -3573,11 +3814,16 @@ const LanBattleArena3D = ({
           onEnter: () => {
             const glideBack = Math.min(0.95, state.contactOffsetA.length() * 0.45);
             state.approachDest.copy(state.contactOffsetA).addScaledVector(state.dir, -glideBack);
+            state.approachSteps = 0;
           },
           onUpdate: (u) => {
             atkSlot.lungeOffset.copy(state.approachDest).multiplyScalar(easeInOutQuad(u));
             atkSlot.hopY = -0.6;
             atkSlot.pitchX = 0.1;
+            if (state.approachSteps < 1 && u >= 0.65) {
+              state.approachSteps = 1;
+              onPhase('approach', buildPhaseInfo(action));
+            }
           }
         });
 
@@ -3589,7 +3835,7 @@ const LanBattleArena3D = ({
           isArcPhase: true,
           onEnter: () => {
             state.breachSplashFired = false;
-            evolifeSfx.attack(action.creatureId);
+            onPhase('strike', buildPhaseInfo(action, { target: firstTargets[0] }));
           },
           onUpdate: (u) => {
             atkSlot.lungeOffset.lerpVectors(state.approachDest, state.contactOffsetA, easeOutCubic(u));
@@ -3636,7 +3882,7 @@ const LanBattleArena3D = ({
             hitStopMs: 0,
             compressible: null,
             onEnter: () => {
-              evolifeSfx.playSlashImpact(0.88);
+              onPhase('strike', buildPhaseInfo(action, { target: secondTargets[0] }));
             },
             onUpdate: (u) => {
               const e = easeOutCubic(u);
@@ -3695,12 +3941,21 @@ const LanBattleArena3D = ({
             const backDist = Math.min(0.52, g.contactTravelDist * 0.45);
             state.approachDest.copy(state.contactOffsetA).addScaledVector(g.dir, -backDist);
             atkSlot.yawOverride = state.yawA;
+            state.approachSteps = 0;
             switchSlotAnimation(atkSlot, true, 1.65);
           },
           onUpdate: (u) => {
             const e = easeInOutQuad(u);
             atkSlot.lungeOffset.copy(state.approachDest).multiplyScalar(e);
             atkSlot.hopY = Math.abs(Math.sin(u * Math.PI * 2)) * 0.18;
+            if (state.approachSteps < 1 && u >= 0.5) {
+              state.approachSteps = 1;
+              onPhase('approach', buildPhaseInfo(action));
+            }
+            if (state.approachSteps < 2 && u >= 0.96) {
+              state.approachSteps = 2;
+              onPhase('approach', buildPhaseInfo(action));
+            }
           },
           onExit: () => {
             atkSlot.hopY = 0;
@@ -3715,6 +3970,7 @@ const LanBattleArena3D = ({
           onEnter: () => {
             switchSlotAnimation(atkSlot, false, 1.0);
             state.windupOffset.copy(state.approachDest).addScaledVector(state.dir, -0.26);
+            onPhase('windup', buildPhaseInfo(action));
           },
           onUpdate: (u) => {
             const e = easeOutQuad(u);
@@ -3743,7 +3999,7 @@ const LanBattleArena3D = ({
           compressible: null,
           isArcPhase: true,
           onEnter: () => {
-            evolifeSfx.attack(action.creatureId);
+            onPhase('strike', buildPhaseInfo(action, { target: firstTargets[0] }));
           },
           onUpdate: (u) => {
             // Nhảy vọt lên hopY 0.6 rồi cắn bổ xuống đúng contactOffsetA
@@ -3790,7 +4046,7 @@ const LanBattleArena3D = ({
             hitStopMs: 0,
             compressible: null,
             onEnter: () => {
-              evolifeSfx.attack(action.creatureId);
+              onPhase('strike', buildPhaseInfo(action, { target: secondTargets[0] }));
             },
             onUpdate: (u) => {
               const e = easeOutCubic(u);
@@ -3942,6 +4198,7 @@ const LanBattleArena3D = ({
           }
 
           bs.yawOverride = state.midYaw;
+          state.approachSteps = 0;
           switchSlotAnimation(bs, true, 1.6);
 
           for (const tk of ['A', 'B']) {
@@ -3959,6 +4216,14 @@ const LanBattleArena3D = ({
             // Xoay lưng 180° ở cuối pha tiến vào để quét đuôi qua cả Phe A lẫn Phe B
             bs.yawOverride = lerpYaw(state.midYaw, state.midYaw + Math.PI, e);
           }
+          if (state.approachSteps < 1 && u >= 0.5) {
+            state.approachSteps = 1;
+            onPhase('approach', buildPhaseInfo(action));
+          }
+          if (state.approachSteps < 2 && u >= 0.96) {
+            state.approachSteps = 2;
+            onPhase('approach', buildPhaseInfo(action));
+          }
         },
         onExit: () => {
           bs.hopY = 0;
@@ -3975,6 +4240,7 @@ const LanBattleArena3D = ({
           onEnter: () => {
             switchSlotAnimation(bs, false, 1.0);
             state.windupOffset.copy(state.midApproach).addScaledVector(state.dir, -0.16);
+            onPhase('windup', buildPhaseInfo(action));
           },
           onUpdate: (u) => {
             const e = easeOutQuad(u);
@@ -3991,7 +4257,7 @@ const LanBattleArena3D = ({
           hitStopMs: 0,
           compressible: null,
           onEnter: () => {
-            evolifeSfx.attack(cid);
+            onPhase('strike', buildPhaseInfo(action, { target: 'A' }));
           },
           onUpdate: (u) => {
             const e = easeOutCubic(u);
@@ -4028,7 +4294,7 @@ const LanBattleArena3D = ({
           hitStopMs: 0,
           compressible: null,
           onEnter: () => {
-            evolifeSfx.playSlashImpact(0.78);
+            onPhase('strike', buildPhaseInfo(action, { target: 'B' }));
           },
           onUpdate: (u) => {
             const e = easeOutCubic(u);
@@ -4096,6 +4362,7 @@ const LanBattleArena3D = ({
             switchSlotAnimation(bs, false, 1.0);
             state.windupOffset.copy(state.midApproach).addScaledVector(state.dir, -0.38);
             state.pawDustStep = 0;
+            onPhase('windup', buildPhaseInfo(action));
           },
           onUpdate: (u) => {
             const e = easeOutQuad(u);
@@ -4123,7 +4390,7 @@ const LanBattleArena3D = ({
           hitStopMs: 0,
           compressible: null,
           onEnter: () => {
-            evolifeSfx.attack(cid);
+            onPhase('strike', buildPhaseInfo(action, { target: 'A' }));
           },
           onUpdate: (u) => {
             const e = easeOutCubic(u);
@@ -4159,7 +4426,7 @@ const LanBattleArena3D = ({
           hitStopMs: 0,
           compressible: null,
           onEnter: () => {
-            evolifeSfx.playSlashImpact(0.8);
+            onPhase('strike', buildPhaseInfo(action, { target: 'B' }));
           },
           onUpdate: (u) => {
             const e = easeOutCubic(u);
@@ -4221,6 +4488,7 @@ const LanBattleArena3D = ({
           compressible: null,
           onEnter: () => {
             switchSlotAnimation(bs, false, 1.0);
+            onPhase('windup', buildPhaseInfo(action));
           },
           onUpdate: (u) => {
             const e = easeOutQuad(u);
@@ -4236,7 +4504,7 @@ const LanBattleArena3D = ({
           hitStopMs: 0,
           compressible: null,
           onEnter: () => {
-            evolifeSfx.attack(cid);
+            onPhase('strike', buildPhaseInfo(action, { target: 'A' }));
           },
           onUpdate: (u) => {
             const e = easeInQuad(u);
@@ -4340,6 +4608,7 @@ const LanBattleArena3D = ({
           compressible: null,
           onEnter: () => {
             switchSlotAnimation(bs, false, 1.0);
+            onPhase('windup', buildPhaseInfo(action));
           },
           onUpdate: (u) => {
             const e = easeOutQuad(u);
@@ -4354,7 +4623,7 @@ const LanBattleArena3D = ({
           hitStopMs: 0,
           compressible: null,
           onEnter: () => {
-            evolifeSfx.attack(cid);
+            onPhase('strike', buildPhaseInfo(action, { target: 'A' }));
           },
           onUpdate: (u) => {
             bs.spinY = THREE.MathUtils.lerp(0.62, 0.25, u);
@@ -4385,9 +4654,6 @@ const LanBattleArena3D = ({
           ms: 150,
           hitStopMs: 0,
           compressible: null,
-          onEnter: () => {
-            evolifeSfx.playSlashImpact(0.75);
-          },
           onUpdate: (u) => {
             // Tiếp tục cùng 1 cú quét sang phải quệt trúng Phe B sau 150 ms
             bs.spinY = THREE.MathUtils.lerp(0.25, -0.28, u);
@@ -4457,6 +4723,7 @@ const LanBattleArena3D = ({
           onEnter: () => {
             switchSlotAnimation(bs, false, 1.0);
             state.windupOffset.copy(state.midApproach).addScaledVector(state.dir, isHeavy ? -0.3 : -0.24);
+            onPhase('windup', buildPhaseInfo(action));
           },
           onUpdate: (u) => {
             const e = easeOutQuad(u);
@@ -4483,7 +4750,7 @@ const LanBattleArena3D = ({
           hitStopMs: 0,
           compressible: null,
           onEnter: () => {
-            evolifeSfx.attack(cid);
+            onPhase('strike', buildPhaseInfo(action, { target: 'A' }));
           },
           onUpdate: (u) => {
             const e = easeOutCubic(u);
@@ -4527,7 +4794,7 @@ const LanBattleArena3D = ({
           hitStopMs: 0,
           compressible: null,
           onEnter: () => {
-            evolifeSfx.attack(cid);
+            onPhase('strike', buildPhaseInfo(action, { target: 'B' }));
           },
           onUpdate: (u) => {
             // Cú đớp thứ 2 cách cú đầu đúng 150 ms, xoay cổ và lao hàm sang chạm thân Phe B
@@ -4603,6 +4870,7 @@ const LanBattleArena3D = ({
           state.returnFromOffset.copy(bs.lungeOffset);
           state.returnStartSpinY = bs.spinY;
           state.returnStartYaw = bs.yawOverride ?? bs.facingYaw;
+          state.returnSteps = 0;
           switchSlotAnimation(bs, true, 1.4);
           slots.A.yawOverride = null;
           slots.B.yawOverride = null;
@@ -4615,6 +4883,14 @@ const LanBattleArena3D = ({
           const rotT = Math.min(1, elapsedMs / 300);
           bs.spinY = THREE.MathUtils.lerp(state.returnStartSpinY || 0, 0, easeOutQuad(rotT));
           bs.yawOverride = lerpYaw(state.returnStartYaw, bs.facingYaw, easeOutQuad(rotT));
+          if (state.returnSteps < 1 && u >= 0.5) {
+            state.returnSteps = 1;
+            onPhase('return', buildPhaseInfo(action));
+          }
+          if (state.returnSteps < 2 && u >= 0.96) {
+            state.returnSteps = 2;
+            onPhase('return', buildPhaseInfo(action));
+          }
         },
         onExit: () => {
           bs.lungeOffset.set(0, 0, 0);
@@ -4644,7 +4920,7 @@ const LanBattleArena3D = ({
           onEnter: () => {
             s.mode = 'timeline';
             switchSlotAnimation(s, false, 1.0);
-            evolifeSfx.shield();
+            onPhase('shield', buildPhaseInfo(action, { target: null }));
             s.shieldActive = true;
             s.shieldTargetOpacity = isFortress ? 0.24 : 0.16;
             if (isFortress) {
@@ -4656,7 +4932,7 @@ const LanBattleArena3D = ({
               });
             }
             if (res.healed > 0) {
-              evolifeSfx.heal();
+              onPhase('heal', buildPhaseInfo(action, { target: action.actor }));
               spawnParticles(s.basePos, ARENA_COLORS.HEAL, 4, 1.1, {
                 yOffset: 0.45,
                 minSize: 0.05,
@@ -4708,6 +4984,19 @@ const LanBattleArena3D = ({
             bs.shieldTimer = 0;
             bs.shieldMesh.visible = false;
             camState.shake = 0.08;
+            onPhase(
+              'boss_fall',
+              buildPhaseInfo(null, {
+                actor: 'BOSS',
+                target: null,
+                animType: 'defeat',
+                creatureId: br.bossBefore?.creatureId ?? bs.creatureId,
+                sizeClass: resolveCreatureSizeClass(
+                  br.bossBefore?.creatureId ?? bs.creatureId,
+                  br.bossBefore?.lengthM
+                )
+              })
+            );
             pushPopup('BOSS', 'Hạ gục', '', ARENA_COLORS.BOSS, false);
           },
           onUpdate: (u) => {
@@ -4819,7 +5108,19 @@ const LanBattleArena3D = ({
           hitStopMs: 0,
           compressible: null,
           onEnter: () => {
-            evolifeSfx.playCreatureRoar(br.nextBoss.creatureId, 0.88);
+            onPhase(
+              'boss_appear',
+              buildPhaseInfo(null, {
+                actor: 'BOSS',
+                target: null,
+                animType: 'enter',
+                creatureId: br.nextBoss.creatureId ?? null,
+                sizeClass: resolveCreatureSizeClass(
+                  br.nextBoss.creatureId,
+                  br.nextBoss.lengthM
+                )
+              })
+            );
             setMarchBanner(null);
           }
         });
@@ -5060,8 +5361,52 @@ const LanBattleArena3D = ({
       return { queue: actions, report };
     };
 
+    const advanceClockAndPendingEvents = (stepMs) => {
+      if (stepMs <= 0) return;
+      const startClock = timelineState.clockMs;
+      if (timelineState.pendingPhaseEvents.length > 0) {
+        timelineState.pendingPhaseEvents.sort(
+          (a, b) => a.waitAfterHitStopMs - b.waitAfterHitStopMs
+        );
+        for (let i = 0; i < timelineState.pendingPhaseEvents.length; i++) {
+          const ev = timelineState.pendingPhaseEvents[i];
+          if (ev.waitAfterHitStopMs <= stepMs) {
+            timelineState.clockMs = startClock + Math.max(0, ev.waitAfterHitStopMs);
+            onPhase(ev.phase, ev.info);
+            ev.fired = true;
+          } else {
+            ev.waitAfterHitStopMs -= stepMs;
+          }
+        }
+        timelineState.pendingPhaseEvents = timelineState.pendingPhaseEvents.filter(
+          (ev) => !ev.fired
+        );
+      }
+      timelineState.clockMs = startClock + stepMs;
+    };
+
     const startBattleTimeline = (br) => {
       resetActiveCombatEffects({ snapFormation: false });
+      timelineState.clockMs = 0;
+      timelineState.currentActionRoarPlayed = false;
+      timelineState.pendingPhaseEvents.length = 0;
+      if (import.meta.env.DEV) {
+        timelineState.phaseLog.length = 0;
+      }
+      if (br.teamA?.creature) {
+        const cidA = br.teamA.creature.creatureId ?? br.teamA.creature.maDaiDien ?? null;
+        if (cidA != null) {
+          slots.A.creatureId = Number(cidA);
+          slots.A.sizeClass = resolveCreatureSizeClass(slots.A.creatureId, br.teamA.creature.lengthM);
+        }
+      }
+      if (br.teamB?.creature) {
+        const cidB = br.teamB.creature.creatureId ?? br.teamB.creature.maDaiDien ?? null;
+        if (cidB != null) {
+          slots.B.creatureId = Number(cidB);
+          slots.B.sizeClass = resolveCreatureSizeClass(slots.B.creatureId, br.teamB.creature.lengthM);
+        }
+      }
       if (br.bossBefore) {
         syncFormationToTile(br.bossBefore.tileIndex || 1, false);
         loadCreatureIntoSlot('BOSS', br.bossBefore, false);
@@ -5077,6 +5422,9 @@ const LanBattleArena3D = ({
 
     const advanceTimeline = (simDt) => {
       if (!timelineState.queue.length || timelineState.actionIdx >= timelineState.queue.length) {
+        if (timelineState.pendingPhaseEvents.length > 0 && !timelineState.paused && timelineState.hitStopRemainingMs <= 0) {
+          advanceClockAndPendingEvents(simDt * 1000);
+        }
         if (timelineState.currentLabel !== 'idle') {
           timelineState.currentLabel = 'idle';
           // Hết hiệp: hạ dần bong bóng khiên của các slot trong 200ms (mục 3 & 7.8)
@@ -5105,6 +5453,7 @@ const LanBattleArena3D = ({
           timelineState.phaseIdx = 0;
           timelineState.phaseElapsedMs = 0;
           timelineState.phaseEntered = false;
+          timelineState.currentActionRoarPlayed = false;
           continue;
         }
 
@@ -5131,14 +5480,18 @@ const LanBattleArena3D = ({
 
         const need = dur - timelineState.phaseElapsedMs;
         if (remainingMs < need) {
+          const stepMs = remainingMs;
           timelineState.phaseElapsedMs += remainingMs;
           remainingMs = 0;
+          advanceClockAndPendingEvents(stepMs);
           const u = THREE.MathUtils.clamp(timelineState.phaseElapsedMs / dur, 0, 1);
           if (phase.onUpdate) phase.onUpdate(u, timelineState.phaseElapsedMs, simDt);
           break;
         } else {
+          const stepMs = need;
           timelineState.phaseElapsedMs = dur;
           remainingMs -= need;
+          advanceClockAndPendingEvents(stepMs);
           if (phase.onUpdate) phase.onUpdate(1, dur, simDt);
           if (phase.onExit) phase.onExit(phase);
           timelineState.phaseIdx += 1;
@@ -5270,6 +5623,7 @@ const LanBattleArena3D = ({
             timelineState.phaseIdx = 0;
             timelineState.phaseEntered = false;
             timelineState.phaseElapsedMs = 0;
+            timelineState.currentActionRoarPlayed = false;
             continue;
           }
 
@@ -5291,6 +5645,7 @@ const LanBattleArena3D = ({
             if (dur > 0) {
               const clampedU = THREE.MathUtils.clamp(progressU, 0, 1);
               timelineState.phaseElapsedMs = dur * clampedU;
+              advanceClockAndPendingEvents(dur * clampedU);
               if (ph.onUpdate) ph.onUpdate(clampedU, timelineState.phaseElapsedMs, 0.016);
               stepSeekVisuals((dur * clampedU) / 1000);
             }
@@ -5309,8 +5664,13 @@ const LanBattleArena3D = ({
             return true;
           }
 
+          if (timelineState.hitStopRemainingMs > 0) {
+            timelineState.clockMs += timelineState.hitStopRemainingMs;
+            timelineState.hitStopRemainingMs = 0;
+          }
           const dur = Math.max(0, ph.ms || 0);
           if (dur > 0) {
+            advanceClockAndPendingEvents(dur);
             if (ph.onUpdate) ph.onUpdate(1, dur, 0.016);
             stepSeekVisuals(dur / 1000);
           }
@@ -5330,6 +5690,16 @@ const LanBattleArena3D = ({
           timelineState.paused = Boolean(flag);
         },
         seekToPhase,
+        getPhaseLog: () =>
+          timelineState.phaseLog.map((entry) => ({
+            t: entry.t,
+            phase: entry.phase,
+            info: { ...entry.info }
+          })),
+        clearPhaseLog: () => {
+          timelineState.phaseLog.length = 0;
+          return [];
+        },
         getDiagnostics: () => ({
           slotA: {
             jawBone: slots.A.bones.jaw?.name || '(none)',
@@ -5394,6 +5764,8 @@ const LanBattleArena3D = ({
 
       let simDt = dt;
       if (timelineState.hitStopRemainingMs > 0) {
+        const consumedHitStopMs = Math.min(timelineState.hitStopRemainingMs, dt * 1000);
+        timelineState.clockMs += consumedHitStopMs;
         timelineState.hitStopRemainingMs = Math.max(
           0,
           timelineState.hitStopRemainingMs - dt * 1000
@@ -5482,7 +5854,16 @@ const LanBattleArena3D = ({
 
             while (s.marchLandedSteps < stepIdx) {
               s.marchLandedSteps += 1;
-              evolifeSfx.marchStep();
+              onPhase(
+                'march',
+                buildPhaseInfo(null, {
+                  actor: key,
+                  target: null,
+                  animType: 'march',
+                  creatureId: s.creatureId,
+                  sizeClass: s.sizeClass
+                })
+              );
             }
 
             const smoothU = u * u * (3 - 2 * u);
@@ -5496,7 +5877,16 @@ const LanBattleArena3D = ({
           } else {
             while (s.marchLandedSteps < s.marchTotalSteps) {
               s.marchLandedSteps += 1;
-              evolifeSfx.marchStep();
+              onPhase(
+                'march',
+                buildPhaseInfo(null, {
+                  actor: key,
+                  target: null,
+                  animType: 'march',
+                  creatureId: s.creatureId,
+                  sizeClass: s.sizeClass
+                })
+              );
             }
             s.marchZOverride = null;
             s.hopY = 0;

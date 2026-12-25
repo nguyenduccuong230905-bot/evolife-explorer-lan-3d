@@ -281,6 +281,154 @@ function disposeObjectMaterials(root) {
   });
 }
 
+// ============================================================================
+// Ô "BỘ NÃO A.I" (P5): thanh dự đoán nước đi của 2 phe, boss chọn gì và vì sao,
+// đoán đúng/sai, thưởng/phạt. Không emoji, không màu tím (mục 1.8 & 8).
+// ============================================================================
+const AI_MOVE_ORDER = ['SPECIAL', 'ATTACK', 'DEFEND', 'GAMBLE'];
+const AI_MOVE_STYLE = {
+  SPECIAL: { label: 'Tuyệt kỹ', color: '#f59e0b' },
+  ATTACK: { label: 'Đánh', color: '#fb7185' },
+  DEFEND: { label: 'Thủ', color: '#38bdf8' },
+  GAMBLE: { label: 'Xúc xắc', color: '#34d399' }
+};
+const AI_TEAM_COLOR = { A: '#ff6b6b', B: '#5271ff' };
+const AI_NUM = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
+
+function AiPredictionRow({ row }) {
+  const probs = row.probs || {};
+  const total = AI_MOVE_ORDER.reduce((sum, m) => sum + (probs[m] || 0), 0) || 1;
+  const top =
+    row.top && AI_MOVE_STYLE[row.top]
+      ? row.top
+      : AI_MOVE_ORDER.reduce((best, m) => ((probs[m] || 0) > (probs[best] || 0) ? m : best), 'ATTACK');
+  return (
+    <div className="flex items-center gap-2" data-ai-row={row.team}>
+      <span className="w-10 shrink-0 font-exo font-semibold text-[12px]" style={{ color: AI_TEAM_COLOR[row.team] }}>
+        Phe {row.team}
+      </span>
+      <div className="flex-1 h-2.5 rounded-full overflow-hidden bg-stone-800 flex">
+        {AI_MOVE_ORDER.map((m) =>
+          probs[m] > 0 ? (
+            <div
+              key={m}
+              className="h-full border-r border-black/50 last:border-r-0"
+              style={{ width: `${(probs[m] / total) * 100}%`, background: AI_MOVE_STYLE[m].color }}
+            />
+          ) : null
+        )}
+      </div>
+      <span className="w-[92px] shrink-0 text-right font-exo text-[12px] text-[#e7e5e4] tabular-nums whitespace-nowrap">
+        {AI_MOVE_STYLE[top].label} {Math.round((probs[top] || 0) * 100)}%
+      </span>
+    </div>
+  );
+}
+
+function AiBrainOverlay({ data, outcomeReady }) {
+  const mode = data.mode || 'idle'; // Kiểu cũ { badge, text } (ví dụ Arena Lab) hiện như 'idle'
+  const showOutcome = !data.deferOutcome || outcomeReady;
+  const stats = data.stats && data.stats.total > 0 ? data.stats : null;
+  const checks = data.checks || null;
+  const reward = data.reward || null;
+  return (
+    <div
+      data-ai-overlay={mode}
+      className="absolute top-2.5 left-2.5 z-10 w-[300px] md:w-[372px] bg-black/70 border border-stone-600/70 rounded-xl px-3 py-2 backdrop-blur-sm pointer-events-none"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-exo font-semibold text-[12px] text-[#e7e5e4] tracking-wide">Bộ não A.I</span>
+        <span className="px-1.5 py-0.5 rounded bg-stone-800/90 border border-[#f59e0b]/50 font-exo font-semibold text-[11px] text-[#f59e0b] whitespace-nowrap">
+          {data.badge}
+        </span>
+      </div>
+
+      {mode === 'idle' && data.text && (
+        <p className="mt-0.5 font-exo text-[12px] text-[#a8a29e] leading-snug line-clamp-2">{data.text}</p>
+      )}
+
+      {data.title && (
+        <div className="mt-1 flex items-center justify-between gap-2 font-exo text-[11px] text-[#a8a29e]">
+          <span>{data.title}</span>
+          {stats && (
+            <span className="tabular-nums whitespace-nowrap">
+              Đã đoán đúng <strong className="text-[#e7e5e4]">{stats.correct}/{stats.total}</strong>
+            </span>
+          )}
+        </div>
+      )}
+
+      {data.rows && data.rows.length > 0 && (
+        <div className="mt-1 space-y-1">
+          {data.rows.map((row) => (
+            <AiPredictionRow key={row.team} row={row} />
+          ))}
+          {mode === 'predict' && (
+            <div className="flex flex-wrap gap-x-2.5 gap-y-0.5 pt-0.5 font-exo text-[10px] text-[#a8a29e]">
+              {AI_MOVE_ORDER.map((m) => (
+                <span key={m} className="inline-flex items-center gap-1 whitespace-nowrap">
+                  <span className="inline-block w-2 h-2 rounded-sm" style={{ background: AI_MOVE_STYLE[m].color }} />
+                  {AI_MOVE_STYLE[m].label}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {data.decision && (
+        <div className="mt-1.5 pt-1.5 border-t border-stone-700/70">
+          <p className="font-exo text-[12px] text-[#e7e5e4] leading-snug">
+            <span className="text-[#a8a29e]">Boss chọn: </span>
+            <strong className="text-[#f59e0b]">{data.decision.label}</strong>
+            {data.decision.specialName ? <span className="text-[#e7e5e4]"> · {data.decision.specialName}</span> : null}
+            {data.decision.explore ? <span className="text-[#a8a29e]"> (thử ngẫu nhiên)</span> : null}
+          </p>
+          <p className="font-exo text-[11px] text-[#a8a29e] leading-snug line-clamp-2">{data.decision.reasoning}</p>
+        </div>
+      )}
+
+      {showOutcome && checks && (
+        <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 font-exo text-[11px]" data-ai-checks="1">
+          {['A', 'B'].map((letter) =>
+            checks[letter] ? (
+              <span key={letter} className="whitespace-nowrap text-[#e7e5e4]">
+                <span style={{ color: AI_TEAM_COLOR[letter] }}>Phe {letter}</span>
+                <span className="text-[#a8a29e]"> đoán </span>
+                {checks[letter].predictedLabel}
+                <span className="text-[#a8a29e]">, đi </span>
+                {checks[letter].actualLabel}{' '}
+                <span
+                  className={`px-1 rounded text-[10px] font-semibold ${
+                    checks[letter].correct ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'
+                  }`}
+                >
+                  {checks[letter].correct ? 'đúng' : 'sai'}
+                </span>
+              </span>
+            ) : null
+          )}
+        </div>
+      )}
+
+      {showOutcome && reward && (
+        <p className="mt-0.5 font-exo text-[11px] leading-snug" data-ai-reward="1">
+          <strong className={reward.value >= 0 ? 'text-emerald-300' : 'text-rose-300'}>
+            {reward.value >= 0
+              ? `Thưởng +${AI_NUM.format(reward.value)}`
+              : `Phạt −${AI_NUM.format(Math.abs(reward.value))}`}
+          </strong>
+          <span className="text-[#a8a29e]">: {reward.reason}</span>
+        </p>
+      )}
+
+      {data.deferOutcome && !showOutcome && (
+        <p className="mt-1 font-exo text-[11px] text-[#a8a29e]">Đang chờ kết quả hiệp…</p>
+      )}
+    </div>
+  );
+}
+
 const LanBattleArena3D = ({
   creatureA,
   creatureB,
@@ -306,6 +454,8 @@ const LanBattleArena3D = ({
   const [diceRollCard, setDiceRollCard] = useState(null);
   const [popups, setPopups] = useState([]);
   const [phaseDebugLabel, setPhaseDebugLabel] = useState('idle · 1×');
+  // Vòng hiệp đã chiếu xong chuỗi đòn (để ô Bộ não A.I chỉ hiện đúng/sai và thưởng/phạt sau khi đánh xong)
+  const [sequenceDoneKey, setSequenceDoneKey] = useState(null);
 
   useEffect(() => {
     timeScaleRef.current = timeScale;
@@ -5431,6 +5581,8 @@ const LanBattleArena3D = ({
       timelineState.phaseElapsedMs = 0;
       timelineState.phaseEntered = false;
       timelineState.lastReport = report;
+      timelineState.battleRoundKey = br.roundNumber ?? null;
+      timelineState.doneReported = false;
     };
 
     const advanceTimeline = (simDt) => {
@@ -5790,6 +5942,14 @@ const LanBattleArena3D = ({
 
       // 1. Chạy hàng đợi hành động & các pha của timeline bằng simDt (đứng hình khi hit-stop)
       advanceTimeline(simDt);
+      if (
+        !timelineState.doneReported &&
+        timelineState.queue.length > 0 &&
+        timelineState.actionIdx >= timelineState.queue.length
+      ) {
+        timelineState.doneReported = true;
+        setSequenceDoneKey(timelineState.battleRoundKey ?? null);
+      }
 
       // 2. Làm tối cảnh còn 55% khi gồng Special (mục 4 & 7.6: bầu trời ngả 40% về #0b1220, spot <= 2.0, tối đa 0.8s)
       if (camState.dimTarget > 0) {
@@ -6361,21 +6521,12 @@ const LanBattleArena3D = ({
     <div className={`relative w-full ${heightClass} rounded-2xl overflow-hidden border border-stone-700/70 bg-[#070b14] shadow-lg`}>
       <div ref={mountRef} className="w-full h-full" />
 
-      {/* Lớp phủ "Bộ não A.I" ở góc trên-trái đấu trường (mục 1.8 & 8: bỏ màu tím và bỏ emoji) */}
+      {/* Ô "Bộ não A.I" ở góc trên-trái đấu trường (P5): dự đoán, lý do, đúng/sai, thưởng/phạt */}
       {aiOverlay && !winnerTeam && (
-        <div className="absolute top-2.5 left-2.5 z-10 max-w-[290px] md:max-w-[340px] bg-black/65 border border-stone-600/70 rounded-xl px-2.5 py-1.5 backdrop-blur-sm pointer-events-none">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-exo font-semibold text-[11px] text-[#e7e5e4] tracking-wide">
-              Bộ não A.I
-            </span>
-            <span className="px-1.5 py-0.5 rounded bg-stone-800/90 border border-[#f59e0b]/50 font-exo font-semibold text-[10px] text-[#f59e0b] whitespace-nowrap">
-              {aiOverlay.badge}
-            </span>
-          </div>
-          <p className="mt-0.5 font-exo text-[11px] text-[#a8a29e] leading-snug line-clamp-2">
-            {aiOverlay.text}
-          </p>
-        </div>
+        <AiBrainOverlay
+          data={aiOverlay}
+          outcomeReady={aiOverlay.roundKey != null && sequenceDoneKey === aiOverlay.roundKey}
+        />
       )}
 
       {/* Thanh Máu & Chỉ số IQ của Boss A.I ở góc trên-phải sân 3D (mục 1.8 & 8: không màu tím, không emoji) */}

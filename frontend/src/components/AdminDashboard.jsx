@@ -12,6 +12,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { API_BASE } from '../config/api';
 import { creaturesData } from '../data/creatures';
+import AdminAiPanel from './AdminAiPanel'; // Tab AI boss (P5)
 
 const ALL_SYSTEM_ENTITIES = creaturesData.flatMap((group) => group.creatures || []);
 const TOTAL_SYSTEM_ENTITIES = ALL_SYSTEM_ENTITIES.length;
@@ -185,6 +186,7 @@ const AdminDashboard = ({ onClose }) => {
     { id: 'overview', label: '📊 Tổng Quan', icon: '📊' },   // Tab tổng quan thống kê
     { id: 'users', label: '👥 Người Dùng', icon: '👥' },      // Tab quản lý người dùng
     { id: 'quizzes', label: '📝 Câu Hỏi', icon: '📝' },      // Tab thống kê câu hỏi quiz
+    { id: 'ai', label: '🤖 AI Boss', icon: '🤖' },           // Tab AI boss: tự luyện, bảng Q, đoán đúng (P5)
   ];
 
   // === GIAO DIỆN JSX ===
@@ -527,6 +529,9 @@ const AdminDashboard = ({ onClose }) => {
                   </div>
                 </div>
               )}
+
+              {/* === TAB: AI BOSS (P5) — chỉ tải số liệu khi mở tab === */}
+              {activeTab === 'ai' && <AdminAiPanel headers={headers} />}
             </>
           )}
         </div>

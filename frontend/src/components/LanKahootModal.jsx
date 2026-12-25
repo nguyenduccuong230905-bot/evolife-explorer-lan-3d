@@ -39,6 +39,14 @@ const HOST_ARENA_STAGES = [
   'finished'
 ];
 
+// Nhãn tiếng Việt cho ô Bộ não A.I (dùng khi message cũ chưa có nhãn)
+const AI_TIER_LABELS = { PROBE: 'Thăm dò', ADAPTIVE: 'Thích nghi', APEX: 'Bậc thầy' };
+const AI_ACTION_LABELS = {
+  NORMAL_STRIKE: 'Đánh thường',
+  FORTIFY_GUARD: 'Bật khiên',
+  BOSS_SPECIAL: 'Tuyệt kỹ boss'
+};
+
 const LanKahootModal = ({
   isOpen,
   onClose,
@@ -627,25 +635,72 @@ const LanKahootModal = ({
 
   const activeBoss = expedition?.currentBoss || qData?.currentBoss || battleVoteInit?.currentBoss || null;
 
-  // Dữ liệu lớp phủ nhỏ "Bộ não A.I" ở góc trên-trái của Đấu trường 3D
+  // Dữ liệu ô "Bộ não A.I" ở góc trên-trái Đấu trường 3D (P5):
+  // - Lúc bầu chiêu: thanh dự đoán nước đi của 2 phe
+  // - Lúc đánh: boss chọn gì, vì sao; đánh xong thì hiện đoán đúng/sai và thưởng/phạt
+  // - Lúc trả lời câu hỏi: tóm tắt hiệp vừa rồi
   const aiOverlayData = (() => {
     if (stage === 'finished') return null;
+    const tierVN = (t) => AI_TIER_LABELS[t] || t || 'Thăm dò';
+    const toRow = (team, p) =>
+      p
+        ? {
+            team,
+            top: p.top || null,
+            probs: {
+              SPECIAL: p.pSpecial || 0,
+              ATTACK: p.pAttack || 0,
+              DEFEND: p.pDefend || 0,
+              GAMBLE: p.pGamble || 0
+            }
+          }
+        : null;
+    const fromDecision = (d, extra) => ({
+      badge: `IQ ${d.iqLevel}% · ${d.tierLabel || tierVN(d.aiTier)}`,
+      rows: [toRow('A', d.predictions?.teamA), toRow('B', d.predictions?.teamB)].filter(Boolean),
+      decision: {
+        label: d.actionLabel || AI_ACTION_LABELS[d.action] || d.action,
+        specialName: d.action === 'BOSS_SPECIAL' ? d.specialName || null : null,
+        reasoning: d.reasoning,
+        explore: Boolean(d.explore)
+      },
+      checks: d.predictionCheck || null,
+      reward: typeof d.reward === 'number' ? { value: d.reward, reason: d.rewardReason || '' } : null,
+      stats: d.matchStats || null,
+      ...extra
+    });
+
     if (stage === 'battle_result' && battleResult?.bossDecision) {
+      return fromDecision(battleResult.bossDecision, {
+        mode: 'result',
+        title: `Hiệp ${battleResult.roundNumber}`,
+        deferOutcome: true,
+        roundKey: battleResult.roundNumber
+      });
+    }
+    if (stage === 'action_vote' && aiPreview) {
       return {
-        badge: `IQ ${battleResult.bossDecision.iqLevel}% · ${battleResult.bossDecision.aiTier}`,
-        text: `${battleResult.bossBefore?.name || 'Boss'}: ${battleResult.bossDecision.reasoning}`
+        mode: 'predict',
+        badge: `IQ ${aiPreview.iqLevel ?? activeBoss?.iqLevel ?? 20}% · ${
+          aiPreview.tierLabel || tierVN(aiPreview.aiTier || activeBoss?.aiTier)
+        }`,
+        title: 'Boss đoán hiệp này',
+        rows: [toRow('A', aiPreview.predA), toRow('B', aiPreview.predB)].filter(Boolean),
+        stats: aiPreview.matchStats || null
       };
     }
-    if (aiPreview) {
-      return {
-        badge: `IQ ${aiPreview.iqLevel || activeBoss?.iqLevel || 20}% · ${aiPreview.aiTier || activeBoss?.aiTier || 'PROBE'}`,
-        text: `Dự báo Special — Phe A: ${Math.round((aiPreview.predA?.pSpecial || 0) * 100)}% · Phe B: ${Math.round((aiPreview.predB?.pSpecial || 0) * 100)}%`
-      };
+    if ((stage === 'question' || stage === 'reveal') && battleResult?.bossDecision) {
+      return fromDecision(battleResult.bossDecision, {
+        mode: 'recap',
+        title: `Hiệp ${battleResult.roundNumber} vừa rồi`,
+        rows: []
+      });
     }
     if (activeBoss) {
       return {
-        badge: `IQ ${activeBoss.iqLevel}% · ${activeBoss.aiTier || 'PROBE'}`,
-        text: `${activeBoss.stageLabel} — Đang quan sát thói quen ra đòn của 2 đội`
+        mode: 'idle',
+        badge: `IQ ${activeBoss.iqLevel}% · ${tierVN(activeBoss.aiTier)}`,
+        text: `${activeBoss.stageLabel} — đang quan sát thói quen ra đòn của 2 đội`
       };
     }
     return null;
@@ -1829,6 +1884,18 @@ const LanKahootModal = ({
                 <p className="font-exo text-xs text-emerald-200 shrink-0">
                   {finishSummary.reason}
                 </p>
+                {finishSummary.aiStats?.total > 0 && (
+                  <p className="font-exo text-xs text-[#e7e5e4] shrink-0" data-ai-final="1">
+                    AI đã đoán đúng{' '}
+                    <strong className="text-[#f59e0b]">
+                      {finishSummary.aiStats.correct}/{finishSummary.aiStats.total}
+                    </strong>{' '}
+                    nước đi của lớp
+                    <span className="text-gray-400">
+                      {' '}(đoán bừa chỉ được khoảng {Math.round(finishSummary.aiStats.randomExpected)})
+                    </span>
+                  </p>
+                )}
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 min-h-0 flex-1">
                   {[
@@ -2247,6 +2314,18 @@ const LanKahootModal = ({
                   : '🤝 HAI ĐỘI ĐỒNG HẠNG!'}
               </h3>
               <p className="font-exo text-xs text-emerald-200">{finishSummary.reason}</p>
+              {finishSummary.aiStats?.total > 0 && (
+                <p className="font-exo text-xs text-[#e7e5e4] shrink-0" data-ai-final="1">
+                  AI đã đoán đúng{' '}
+                  <strong className="text-[#f59e0b]">
+                    {finishSummary.aiStats.correct}/{finishSummary.aiStats.total}
+                  </strong>{' '}
+                  nước đi của lớp
+                  <span className="text-gray-400">
+                    {' '}(đoán bừa chỉ được khoảng {Math.round(finishSummary.aiStats.randomExpected)})
+                  </span>
+                </p>
+              )}
               {finishSummary.didMyTeamWin !== null && (
                 <div
                   className={`inline-block px-4 py-1.5 rounded-xl font-orbitron font-bold text-xs ${

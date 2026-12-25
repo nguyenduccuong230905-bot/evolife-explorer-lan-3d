@@ -1,4 +1,5 @@
 {
+  "version": 2,
   "matchesLearned": 6,
   "totalObservations": 198,
   "globalMarkov": {
@@ -22,45 +23,65 @@
     }
   },
   "qTable": {
-    "LOW_SPEC_THREAT|PLAYER_HEALTHY|BOSS_CHARGING": {
-      "NORMAL_STRIKE": 2.74,
-      "FORTIFY_GUARD": 9.963,
-      "BOSS_SPECIAL": 4
+    "HIGH_SPEC_THREAT|PLAYER_HEALTHY|BOSS_CHARGING": {
+      "NORMAL_STRIKE": 34.171,
+      "FORTIFY_GUARD": 47.027,
+      "BOSS_SPECIAL": 0
     },
     "HIGH_SPEC_THREAT|PLAYER_HEALTHY|BOSS_READY": {
-      "NORMAL_STRIKE": 2.683,
-      "FORTIFY_GUARD": 20.448,
-      "BOSS_SPECIAL": 16.77
-    },
-    "LOW_SPEC_THREAT|PLAYER_WEAK|BOSS_READY": {
-      "NORMAL_STRIKE": 6.845,
-      "FORTIFY_GUARD": 6.882,
-      "BOSS_SPECIAL": 36.473
-    },
-    "HIGH_SPEC_THREAT|PLAYER_HEALTHY|BOSS_CHARGING": {
-      "NORMAL_STRIKE": 0,
-      "FORTIFY_GUARD": 16.523,
-      "BOSS_SPECIAL": 4
-    },
-    "HIGH_SPEC_THREAT|PLAYER_WEAK|BOSS_CHARGING": {
-      "NORMAL_STRIKE": 6.038,
-      "FORTIFY_GUARD": 19.897,
-      "BOSS_SPECIAL": 4
-    },
-    "HIGH_SPEC_THREAT|PLAYER_WEAK|BOSS_READY": {
-      "NORMAL_STRIKE": 5.721,
-      "FORTIFY_GUARD": 4.93,
-      "BOSS_SPECIAL": 48.323
+      "NORMAL_STRIKE": 32.878,
+      "FORTIFY_GUARD": 36.139,
+      "BOSS_SPECIAL": 45.927
     },
     "LOW_SPEC_THREAT|PLAYER_HEALTHY|BOSS_READY": {
-      "NORMAL_STRIKE": 2.42,
-      "FORTIFY_GUARD": 5.846,
-      "BOSS_SPECIAL": 4
+      "NORMAL_STRIKE": 26.611,
+      "FORTIFY_GUARD": 26.356,
+      "BOSS_SPECIAL": 43.463
+    },
+    "LOW_SPEC_THREAT|PLAYER_HEALTHY|BOSS_CHARGING": {
+      "NORMAL_STRIKE": 29.387,
+      "FORTIFY_GUARD": 38.445,
+      "BOSS_SPECIAL": 0
+    },
+    "LOW_SPEC_THREAT|PLAYER_WEAK|BOSS_READY": {
+      "NORMAL_STRIKE": 41.213,
+      "FORTIFY_GUARD": 48.222,
+      "BOSS_SPECIAL": 59.148
     },
     "LOW_SPEC_THREAT|PLAYER_WEAK|BOSS_CHARGING": {
-      "NORMAL_STRIKE": 3.092,
-      "FORTIFY_GUARD": 3,
-      "BOSS_SPECIAL": 4
+      "NORMAL_STRIKE": 43.666,
+      "FORTIFY_GUARD": 57.24,
+      "BOSS_SPECIAL": 0
+    },
+    "HIGH_SPEC_THREAT|PLAYER_WEAK|BOSS_READY": {
+      "NORMAL_STRIKE": 46.205,
+      "FORTIFY_GUARD": 51.052,
+      "BOSS_SPECIAL": 66.128
+    },
+    "HIGH_SPEC_THREAT|PLAYER_WEAK|BOSS_CHARGING": {
+      "NORMAL_STRIKE": 45.127,
+      "FORTIFY_GUARD": 58.992,
+      "BOSS_SPECIAL": 0
     }
+  },
+  "predictionStats": {
+    "correct": 0,
+    "total": 0,
+    "randomExpected": 0
+  },
+  "selfPlay": {
+    "rounds": 20000,
+    "matches": 1000,
+    "seed": 2026,
+    "date": "2026-12-25",
+    "playerTypes": [
+      "Hay đánh",
+      "Hay thủ",
+      "Mê xúc xắc",
+      "Ngẫu nhiên",
+      "Lặp lại nước cũ"
+    ],
+    "blockRateRandom": 0.359,
+    "blockRateLearned": 0.347
   }
 }

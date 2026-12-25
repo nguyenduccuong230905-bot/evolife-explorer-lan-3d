@@ -271,6 +271,63 @@ router.get('/quiz-stats', adminMiddleware, async (req, res) => {
   }
 });
 
+// ============================================================================
+// === API 5: GET /api/admin/ai-stats - SỐ LIỆU AI BOSS (P5) =================
+// ============================================================================
+// Trả về cho tab "AI" trong Admin Dashboard:
+// - summary : số trận thật đã học, số lần quan sát, số hiệp tự luyện, đoán đúng trong trận thật
+// - qTable  : 8 tình huống × 3 nước đi (tiếng Việt) và nước tốt nhất boss học được
+// - habits  : thói quen chung của người chơi thật theo hoàn cảnh
+// - trainingLog : tiến trình tự luyện (data/training_log.csv)
+// - evaluation  : so sánh boss đánh bừa với boss đã học (data/training_eval.json)
+// Đọc từ bộ nhớ đang chạy của server nên luôn là số mới nhất.
+const fs = require('fs');
+const path = require('path');
+const { getAiStatsSnapshot } = require('../lan/dinoAiBrain');
+
+const AI_DATA_DIR = path.join(__dirname, '..', 'data');
+
+function readTrainingLog() {
+  try {
+    const lines = fs
+      .readFileSync(path.join(AI_DATA_DIR, 'training_log.csv'), 'utf8')
+      .split(/\r?\n/)
+      .filter(Boolean);
+    const header = lines[0].split(',');
+    return lines.slice(1).map((line) => {
+      const cells = line.split(',');
+      const row = {};
+      header.forEach((key, i) => {
+        row[key] = cells[i] === '' || cells[i] === undefined ? null : Number(cells[i]);
+      });
+      return row;
+    });
+  } catch {
+    return [];
+  }
+}
+
+function readTrainingEval() {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(AI_DATA_DIR, 'training_eval.json'), 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+router.get('/ai-stats', adminMiddleware, (req, res) => {
+  try {
+    res.json({
+      ...getAiStatsSnapshot(),
+      trainingLog: readTrainingLog(),
+      evaluation: readTrainingEval()
+    });
+  } catch (err) {
+    console.error('Lỗi đọc số liệu AI:', err);
+    res.status(500).json({ message: 'Lỗi đọc số liệu AI boss' });
+  }
+});
+
 // === XUẤT ROUTER ===
 // Cho phép server.js import và gắn vào prefix '/api/admin'
 module.exports = router;

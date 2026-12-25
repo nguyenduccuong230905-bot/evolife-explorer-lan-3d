@@ -1,0 +1,64 @@
+{
+  "date": "2026-12-25",
+  "seed": 2026,
+  "trainingRounds": 20000,
+  "trainingMatches": 1000,
+  "evalRounds": 2000,
+  "playerTypes": [
+    "Hay đánh",
+    "Hay thủ",
+    "Mê xúc xắc",
+    "Ngẫu nhiên",
+    "Lặp lại nước cũ"
+  ],
+  "epsilon": {
+    "start": 1,
+    "end": 0.05,
+    "decayRounds": 16000
+  },
+  "alpha": {
+    "start": 0.32,
+    "end": 0.05,
+    "decayRounds": 16000
+  },
+  "random": {
+    "rounds": 2000,
+    "blockRate": 0.359,
+    "bossDamagePerRound": 15.232,
+    "bossDamageTakenPerRound": 43.318,
+    "avgReward": 7.698,
+    "predictionAccuracy": 0.673,
+    "oldPredictionAccuracy": 0.346,
+    "randomGuessAccuracy": 0.277,
+    "knockdownsPer100Rounds": 12.65,
+    "bossesDefeatedPer100Rounds": 54.55,
+    "actionShare": {
+      "NORMAL_STRIKE": 0.364,
+      "FORTIFY_GUARD": 0.36,
+      "BOSS_SPECIAL": 0.277
+    }
+  },
+  "learned": {
+    "rounds": 2000,
+    "blockRate": 0.347,
+    "bossDamagePerRound": 20.934,
+    "bossDamageTakenPerRound": 46.375,
+    "avgReward": 15.3,
+    "predictionAccuracy": 0.698,
+    "oldPredictionAccuracy": 0.383,
+    "randomGuessAccuracy": 0.284,
+    "knockdownsPer100Rounds": 19.85,
+    "bossesDefeatedPer100Rounds": 57,
+    "actionShare": {
+      "NORMAL_STRIKE": 0,
+      "FORTIFY_GUARD": 0.38,
+      "BOSS_SPECIAL": 0.621
+    }
+  },
+  "exam": {
+    "rounds": 300,
+    "randomReward": 10.127,
+    "beforeTrainingReward": 0.456,
+    "afterTrainingReward": 15.779
+  }
+}

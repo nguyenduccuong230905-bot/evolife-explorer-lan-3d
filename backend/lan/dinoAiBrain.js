@@ -1,58 +1,130 @@
 // ============================================================================
 // backend/lan/dinoAiBrain.js
-// BỘ NÃO A.I HỌC CHIẾN THUẬT QUA TỪNG CON SINH VẬT & TỪNG TRẬN ĐẤU
+// BỘ NÃO A.I CỦA BOSS: ĐOÁN NƯỚC ĐI CỦA LỚP + CHỌN NƯỚC ĐI ĐỂ KHẮC CHẾ
 // ----------------------------------------------------------------------------
-// 1. Bàn cờ Viễn chinh 20 Sinh vật (Monopoly Expedition Board):
-//    - Ô 1..3  (GIAI ĐOẠN PHÉP THỬ - PROBE): Quái thăm dò để AI thu thập dữ liệu
-//      thói quen tích AP, thời điểm xả Special và phản ứng khi yếu máu của người chơi.
-//    - Ô 4..9  (GIAI ĐOẠN THÍCH NGHI - ADAPTIVE): Bắt đầu đọc vị Markov & Q-Table.
-//    - Ô 10..20 (GIAI ĐOẠN BẬC THẦY - APEX AI): Rất khôn! Chủ động bật Khiên Thủ
-//      trước khi người chơi tung Special, và rình lúc người chơi yếu nhất để xả Special!
-// 2. Thuật toán A.I Kết hợp:
-//    - Chuỗi Markov Có Điều Kiện (Conditional Markov Predictor): Học xác suất
-//      P(PlayerMove | CanAffordSpecial, LowHP, LastQuizWon) riêng cho từng Phe.
-//    - Học Tăng Cường Q-Learning (Tabular Q-Learning): Cập nhật phương trình
-//      Bellman Q(s, a) <- Q(s, a) + alpha * (reward + gamma * maxQ(s') - Q(s, a))
-//      và lưu bền vững xuống `backend/data/ai_dino_memory.json` qua từng trận!
-// 3. Cơ chế 3 Xúc Xắc Gambling (All-in toàn bộ AP hiện tại >= Special AP):
-//    - Xúc xắc 1 (Chẵn/Lẻ): Ngầm định Vận mệnh (Chẵn = May mắn, Lẻ = Xui xẻo).
-//    - Xúc xắc 2 (Chẵn/Lẻ): Ngầm định Uy lực sát thương bạo phát.
-//    - Xúc xắc 3 (Chẵn/Lẻ): Ngầm định Đột biến xuyên giáp / hồi phục hay sơ hở.
-//    (Không tiết lộ quy luật chẵn/lẻ trên UI để giữ trọn sự bất ngờ cho người chơi!)
+// 1. Bàn cờ 20 sinh vật:
+//    - Ô 1..3  (THĂM DÒ - PROBE): boss thử ngẫu nhiên nhiều để học thói quen của lớp.
+//    - Ô 4..9  (THÍCH NGHI - ADAPTIVE): bắt đầu dựa vào những gì đã học.
+//    - Ô 10..20 (BẬC THẦY - APEX): gần như luôn chọn nước tốt nhất đã học.
+// 2. Đoán nước đi tiếp theo của từng đội (chuỗi Markov, làm mượt Laplace):
+//      điểm(nước) = 3 × số lần đội này đi nước đó (cùng hoàn cảnh, sau cùng nước vừa đi)
+//                 + 4 × tỉ lệ thói quen chung của các lớp trước (cùng hoàn cảnh)
+//                 + 1
+//      xác suất = điểm / tổng điểm.  Hoàn cảnh: đủ AP tung tuyệt kỹ / yếu máu / bình thường.
+//    Thói quen chung chỉ tính như 4 lần quan sát, nên sau vài hiệp boss nghiêng theo lớp đang chơi.
+// 3. Chọn nước đi bằng Q-learning: 8 tình huống × 3 nước đi
+//      (Đánh thường, Bật khiên, Tuyệt kỹ boss)
+//      Q(s,a) ← Q(s,a) + α · [ r + γ · max Q(s',a') − Q(s,a) ],  α = 0.32, γ = 0.75
+//      s' là tình huống ở hiệp sau, nên Q của hiệp này được cập nhật đầu hiệp sau.
+// 4. Bảng Q được luyện trước bằng 20.000 hiệp tự chơi (backend/scripts/train-boss-ai.mjs),
+//    rồi tiếp tục học trong trận thật. Mọi thứ lưu ở backend/data/ai_dino_memory.json.
+// 5. Boss KHÔNG nhìn trộm phiếu bầu: quyết định trước khi lật phiếu của 2 đội.
 // ============================================================================
 
 const fs = require('fs');
 const path = require('path');
 const { EXPEDITION_BOARD_20 } = require('./lanCreaturesData');
+const { rollThreeGamblingDice } = require('./battleRules');
 
 const MEMORY_FILE = path.join(__dirname, '..', 'data', 'ai_dino_memory.json');
 
-// ============================================================================
-// LƯU TRỮ & ĐỌC BỘ NHỚ Q-LEARNING TÍCH LŨY QUA TỪNG TRẬN ĐẤU
-// ============================================================================
 const AI_ACTIONS = ['NORMAL_STRIKE', 'FORTIFY_GUARD', 'BOSS_SPECIAL'];
+const MOVES = ['SPECIAL', 'ATTACK', 'DEFEND', 'GAMBLE'];
 
-function loadPersistentMemory() {
-  try {
-    if (fs.existsSync(MEMORY_FILE)) {
-      const raw = JSON.parse(fs.readFileSync(MEMORY_FILE, 'utf8'));
-      if (raw && typeof raw === 'object' && raw.qTable && raw.globalMarkov) {
-        return raw;
-      }
+const ALPHA = 0.32; // Tốc độ học
+const GAMMA = 0.75; // Mức coi trọng phần thưởng ở các hiệp sau
+const LOCAL_WEIGHT = 3; // Mỗi lần quan sát của lớp đang chơi
+const PRIOR_WEIGHT = 4; // Thói quen chung tính như 4 lần quan sát
+const LOW_HP = 45;
+
+const ACTION_LABELS = {
+  NORMAL_STRIKE: 'Đánh thường',
+  FORTIFY_GUARD: 'Bật khiên',
+  BOSS_SPECIAL: 'Tuyệt kỹ boss'
+};
+const MOVE_LABELS = { SPECIAL: 'Tuyệt kỹ', ATTACK: 'Đánh', DEFEND: 'Thủ', GAMBLE: 'Xúc xắc' };
+const TIER_LABELS = { PROBE: 'Thăm dò', ADAPTIVE: 'Thích nghi', APEX: 'Bậc thầy' };
+const STATE_PART_LABELS = {
+  HIGH_SPEC_THREAT: 'Sắp bị tung tuyệt kỹ',
+  LOW_SPEC_THREAT: 'Ít nguy cơ tuyệt kỹ',
+  PLAYER_WEAK: 'có đội đang yếu',
+  PLAYER_HEALTHY: 'hai đội còn khỏe',
+  BOSS_READY: 'boss đủ nộ',
+  BOSS_CHARGING: 'boss chưa đủ nộ'
+};
+const ALL_STATE_KEYS = [];
+for (const threat of ['HIGH_SPEC_THREAT', 'LOW_SPEC_THREAT']) {
+  for (const vuln of ['PLAYER_WEAK', 'PLAYER_HEALTHY']) {
+    for (const charge of ['BOSS_READY', 'BOSS_CHARGING']) {
+      ALL_STATE_KEYS.push(`${threat}|${vuln}|${charge}`);
     }
-  } catch {}
+  }
+}
 
-  // Khởi tạo tri thức nền ban đầu nhẹ để AI học bồi đắp dần qua thực chiến
+const round1 = (x) => Math.round(x * 10) / 10;
+const round2 = (x) => Math.round(x * 100) / 100;
+const round3 = (x) => Math.round(x * 1000) / 1000;
+const pct = (x) => `${Math.round(x * 100)}%`;
+const viNum1 = (x) => round1(x).toFixed(1).replace('.', ','); // 47.0 -> "47,0"
+
+function describeStateKey(stateKey) {
+  return String(stateKey)
+    .split('|')
+    .map((part) => STATE_PART_LABELS[part] || part)
+    .join(' · ');
+}
+
+function allowedActionsForState(stateKey) {
+  return String(stateKey).includes('BOSS_READY') ? AI_ACTIONS : ['NORMAL_STRIKE', 'FORTIFY_GUARD'];
+}
+
+function initialQValues() {
+  // Boss chưa biết gì: mọi nước đi bắt đầu từ 0 điểm, điểm được học dần qua thưởng/phạt
+  return { NORMAL_STRIKE: 0, FORTIFY_GUARD: 0, BOSS_SPECIAL: 0 };
+}
+
+// ============================================================================
+// BỘ NHỚ LƯU QUA CÁC TRẬN (backend/data/ai_dino_memory.json)
+// ============================================================================
+function createEmptyMemory() {
   return {
+    version: 2,
     matchesLearned: 0,
     totalObservations: 0,
+    // Thói quen chung của người chơi thật theo hoàn cảnh (đếm số lần)
     globalMarkov: {
       canSpecial: { SPECIAL: 2, ATTACK: 1, DEFEND: 1, GAMBLE: 1 },
       lowHpNoAp: { SPECIAL: 0, ATTACK: 2, DEFEND: 2, GAMBLE: 0 },
       normal: { SPECIAL: 0, ATTACK: 3, DEFEND: 1, GAMBLE: 0 }
     },
-    qTable: {}
+    qTable: {},
+    // Số lần boss đoán đúng nước đi trong các trận thật
+    predictionStats: { correct: 0, total: 0, randomExpected: 0 },
+    // Thông tin lần tự luyện gần nhất (do scripts/train-boss-ai.mjs ghi)
+    selfPlay: null
   };
+}
+
+function normalizeMemory(raw) {
+  const base = createEmptyMemory();
+  if (!raw || typeof raw !== 'object' || !raw.qTable || !raw.globalMarkov) return base;
+  return {
+    ...base,
+    ...raw,
+    version: 2,
+    globalMarkov: { ...base.globalMarkov, ...raw.globalMarkov },
+    predictionStats: { ...base.predictionStats, ...(raw.predictionStats || {}) },
+    selfPlay: raw.selfPlay || null
+  };
+}
+
+function loadPersistentMemory(file = MEMORY_FILE) {
+  try {
+    if (fs.existsSync(file)) {
+      return normalizeMemory(JSON.parse(fs.readFileSync(file, 'utf8')));
+    }
+  } catch {}
+  return createEmptyMemory();
 }
 
 let sharedPersistentMemory = loadPersistentMemory();
@@ -67,75 +139,91 @@ function savePersistentMemory() {
 }
 
 // ============================================================================
-// LỚP BỘ NÃO A.I TRONG PHÒNG ĐẤU (KẾT HỢP TRÍ NHỚ TRONG TRẬN + LIÊN TRẬN)
+// BỘ NÃO A.I CỦA 1 TRẬN ĐẤU (trí nhớ trong trận + bộ nhớ lưu qua các trận)
+// options:
+//   memory   : bộ nhớ dùng chung (mặc định: file ai_dino_memory.json)
+//   training : true khi tự luyện -> không ghi file, không học thói quen người thật
+//   rng      : hàm ngẫu nhiên 0..1 (tự luyện dùng bộ có seed để chạy lại ra y hệt)
+//   learnQ   : false khi chỉ đánh giá (không sửa bảng Q)
+//   alpha    : tốc độ học (mặc định 0.32; khi tự luyện giảm dần để bảng điểm ổn định)
 // ============================================================================
 class MatchDinoAiBrain {
-  constructor() {
-    this.roundObservations = 0;
-    this.bossCharge = 0; // Tích nộ của Boss để xả Special đúng lúc người chơi yếu nhất
-    this.lastDecisionMeta = null;
+  constructor(options = {}) {
+    this.memory = options.memory || sharedPersistentMemory;
+    this.training = Boolean(options.training);
+    this.rng = options.rng || Math.random;
+    this.learnQ = options.learnQ !== false;
+    this.alpha = typeof options.alpha === 'number' ? options.alpha : ALPHA;
 
-    // Theo dõi thói quen riêng của Phe A và Phe B ngay trong trận này (trọng số x3 so với lịch sử cũ)
-    this.teamPatterns = {
-      A: {
-        canSpecial: { SPECIAL: 1, ATTACK: 1, DEFEND: 1, GAMBLE: 1 },
-        lowHp: { SPECIAL: 0, ATTACK: 1, DEFEND: 1, GAMBLE: 0 },
-        normal: { SPECIAL: 0, ATTACK: 2, DEFEND: 1, GAMBLE: 0 },
-        totalMoves: 0,
-        specialCount: 0,
-        gambleCount: 0,
-        defendWhenLowCount: 0
-      },
-      B: {
-        canSpecial: { SPECIAL: 1, ATTACK: 1, DEFEND: 1, GAMBLE: 1 },
-        lowHp: { SPECIAL: 0, ATTACK: 1, DEFEND: 1, GAMBLE: 0 },
-        normal: { SPECIAL: 0, ATTACK: 2, DEFEND: 1, GAMBLE: 0 },
-        totalMoves: 0,
-        specialCount: 0,
-        gambleCount: 0,
-        defendWhenLowCount: 0
-      }
-    };
+    this.roundObservations = 0;
+    this.bossCharge = 0; // Tích nộ: đủ 2 hiệp (hoặc ở ô Bậc thầy) mới được tung tuyệt kỹ
+    this.lastDecisionMeta = null;
+    this.pendingTransition = null; // (s, a, r) của hiệp trước, chờ biết s' để cập nhật Q
+    this.lastQUpdate = null;
+
+    // Chuỗi Markov trong trận: transitions[đội][hoàn cảnh][nước trước][nước sau] = số lần
+    this.lastMoves = { A: null, B: null };
+    this.transitions = { A: {}, B: {} };
+
+    this.matchStats = { correct: 0, total: 0, randomExpected: 0, specialsSeen: 0, specialsBlocked: 0 };
   }
 
-  // Phân loại ngữ cảnh hiện tại của 1 đội để tra xác suất Markov
+  // Hoàn cảnh của 1 đội: đủ AP tung tuyệt kỹ / yếu máu / bình thường
   getTeamBucket(teamHp, canAffordSpecial) {
     if (canAffordSpecial) return 'canSpecial';
-    if (teamHp <= 45) return 'lowHp';
+    if (teamHp <= LOW_HP) return 'lowHp';
     return 'normal';
   }
 
-  // Dự đoán xác suất người chơi đội `letter` sắp dùng SPECIAL / ATTACK / DEFEND / GAMBLE
-  predictTeamProbabilities(letter, teamHp, canAffordSpecial) {
-    const bucket = this.getTeamBucket(teamHp, canAffordSpecial);
-    const localCounts = this.teamPatterns[letter][bucket];
+  // Thói quen chung (người chơi thật các trận trước) trong 1 hoàn cảnh, làm mượt Laplace (+1)
+  habitPrior(bucket, allowed) {
     const globalKey = bucket === 'lowHp' ? 'lowHpNoAp' : bucket;
-    const globalCounts = sharedPersistentMemory.globalMarkov[globalKey] || {
-      SPECIAL: 1,
-      ATTACK: 1,
-      DEFEND: 1,
-      GAMBLE: 0
-    };
+    const counts = this.memory.globalMarkov[globalKey] || {};
+    const raw = allowed.map((m) => (counts[m] || 0) + 1);
+    const sum = raw.reduce((a, b) => a + b, 0);
+    const prior = {};
+    allowed.forEach((m, i) => {
+      prior[m] = raw[i] / sum;
+    });
+    return prior;
+  }
 
-    // Pha trộn Bayesian: dữ liệu thực chiến của chính đội đó trong ván này có trọng số gấp 3 lần
-    const combined = {
-      SPECIAL: canAffordSpecial ? localCounts.SPECIAL * 3 + globalCounts.SPECIAL : 0,
-      GAMBLE: canAffordSpecial ? localCounts.GAMBLE * 3 + globalCounts.GAMBLE : 0,
-      ATTACK: localCounts.ATTACK * 3 + globalCounts.ATTACK,
-      DEFEND: localCounts.DEFEND * 3 + globalCounts.DEFEND
-    };
+  // Dự đoán xác suất đội `letter` sắp dùng Tuyệt kỹ / Đánh / Thủ / Xúc xắc
+  predictTeamProbabilities(letter, teamHp, canAffordSpecial, allowedMoves = null) {
+    const bucket = this.getTeamBucket(teamHp, canAffordSpecial);
+    const fallbackAllowed = canAffordSpecial ? MOVES : ['ATTACK', 'DEFEND'];
+    const allowed = (allowedMoves && allowedMoves.length ? allowedMoves : fallbackAllowed).filter((m) =>
+      MOVES.includes(m)
+    );
+    const prevMove = this.lastMoves[letter] || 'NONE';
+    const local = (this.transitions[letter][bucket] && this.transitions[letter][bucket][prevMove]) || {};
+    const prior = this.habitPrior(bucket, allowed);
 
-    const sum = Math.max(1, combined.SPECIAL + combined.GAMBLE + combined.ATTACK + combined.DEFEND);
+    const score = {};
+    let sum = 0;
+    let localCount = 0;
+    for (const m of allowed) {
+      score[m] = LOCAL_WEIGHT * (local[m] || 0) + PRIOR_WEIGHT * prior[m] + 1;
+      sum += score[m];
+      localCount += local[m] || 0;
+    }
+    const prob = (m) => (allowed.includes(m) ? score[m] / sum : 0);
+    const top = allowed.reduce((best, m) => (prob(m) > prob(best) ? m : best), allowed[0]);
+
     return {
       bucket,
-      pSpecial: Number((combined.SPECIAL / sum).toFixed(2)),
-      pGamble: Number((combined.GAMBLE / sum).toFixed(2)),
-      pAttack: Number((combined.ATTACK / sum).toFixed(2)),
-      pDefend: Number((combined.DEFEND / sum).toFixed(2))
+      prevMove,
+      allowed,
+      top,
+      localCount,
+      pSpecial: round2(prob('SPECIAL')),
+      pGamble: round2(prob('GAMBLE')),
+      pAttack: round2(prob('ATTACK')),
+      pDefend: round2(prob('DEFEND'))
     };
   }
 
-  // Mã hóa Trạng thái Q-Learning S = (Cấp độ thông minh, Đe dọa Special từ người chơi, Độ suy yếu của người chơi, Nộ Boss)
+  // Tình huống Q-learning: (sắp bị tung tuyệt kỹ?) × (có đội yếu?) × (boss đủ nộ?) = 8 tình huống
   encodeQState(probSpecialThreat, playerVulnerability, bossCanSpecial) {
     const threatTag = probSpecialThreat >= 0.45 ? 'HIGH_SPEC_THREAT' : 'LOW_SPEC_THREAT';
     const vulnTag = playerVulnerability >= 0.55 ? 'PLAYER_WEAK' : 'PLAYER_HEALTHY';
@@ -144,104 +232,142 @@ class MatchDinoAiBrain {
   }
 
   getQValues(stateKey) {
-    if (!sharedPersistentMemory.qTable[stateKey]) {
-      // Khởi tạo Q-value có hướng dẫn nhẹ nhưng sẽ được tinh chỉnh liên tục bởi Bellman update
-      sharedPersistentMemory.qTable[stateKey] = {
-        NORMAL_STRIKE: 5.0,
-        FORTIFY_GUARD: stateKey.includes('HIGH_SPEC_THREAT') ? 9.5 : 3.0,
-        BOSS_SPECIAL: stateKey.includes('PLAYER_WEAK') && stateKey.includes('BOSS_READY') ? 12.0 : 4.0
-      };
+    if (!this.memory.qTable[stateKey]) {
+      this.memory.qTable[stateKey] = initialQValues();
     }
-    return sharedPersistentMemory.qTable[stateKey];
+    return this.memory.qTable[stateKey];
+  }
+
+  maxQ(stateKey) {
+    const q = this.getQValues(stateKey);
+    return Math.max(...allowedActionsForState(stateKey).map((a) => q[a]));
+  }
+
+  // Q(s,a) ← Q(s,a) + α [ r + γ · max Q(s',a') − Q(s,a) ]   (hết trận: max Q(s') = 0)
+  applyQUpdate(transition, nextStateKey) {
+    const q = this.getQValues(transition.stateKey);
+    const before = q[transition.action];
+    const maxNext = nextStateKey ? this.maxQ(nextStateKey) : 0;
+    const target = transition.reward + GAMMA * maxNext;
+    q[transition.action] = round3(before + this.alpha * (target - before));
+    this.lastQUpdate = {
+      stateKey: transition.stateKey,
+      stateLabel: describeStateKey(transition.stateKey),
+      action: transition.action,
+      actionLabel: ACTION_LABELS[transition.action],
+      reward: round1(transition.reward),
+      before: round1(before),
+      after: round1(q[transition.action]),
+      nextStateKey: nextStateKey || null
+    };
+    return this.lastQUpdate;
+  }
+
+  // Tỉ lệ thử ngẫu nhiên (epsilon) trong trận thật: 3 ô đầu thử nhiều, càng về sau càng ít
+  liveEpsilon(currentBoss) {
+    const iqFactor = (currentBoss.iqLevel || 30) / 100;
+    return currentBoss.aiTier === 'PROBE'
+      ? Math.max(0.45, 0.78 - iqFactor * 0.8)
+      : Math.max(0.04, 0.42 - iqFactor * 0.4);
   }
 
   // --------------------------------------------------------------------------
-  // RA QUYẾT ĐỊNH CỦA QUÁI THÚ / BOSS A.I TRƯỚC KHI LẬT BÀI NGƯỜI CHƠI
-  // (A.I tuyệt đối KHÔNG ăn gian nhìn trộm phiếu bầu hiện tại — chỉ dựa vào mô hình học!)
+  // RA QUYẾT ĐỊNH TRƯỚC KHI LẬT PHIẾU NGƯỜI CHƠI (không nhìn trộm phiếu bầu)
+  // teamXInfo: { hp, ap, canAffordSpecial, allowedMoves }
+  // options:   { epsilon } để tự luyện đặt tỉ lệ thử; { policy: 'random' } để so sánh
   // --------------------------------------------------------------------------
-  chooseBossMove(currentBoss, teamAInfo, teamBInfo) {
+  chooseBossMove(currentBoss, teamAInfo, teamBInfo, options = {}) {
     this.bossCharge += 1;
-    const predA = this.predictTeamProbabilities('A', teamAInfo.hp, teamAInfo.canAffordSpecial);
-    const predB = this.predictTeamProbabilities('B', teamBInfo.hp, teamBInfo.canAffordSpecial);
+    const predA = this.predictTeamProbabilities('A', teamAInfo.hp, teamAInfo.canAffordSpecial, teamAInfo.allowedMoves);
+    const predB = this.predictTeamProbabilities('B', teamBInfo.hp, teamBInfo.canAffordSpecial, teamBInfo.allowedMoves);
 
-    // Xác suất ít nhất 1 trong 2 phe sắp xả đòn Special hạng nặng
-    const combinedSpecialThreat = Number(
-      (1 - (1 - predA.pSpecial) * (1 - predB.pSpecial)).toFixed(2)
-    );
+    // Xác suất ít nhất 1 trong 2 đội sắp tung tuyệt kỹ
+    const combinedSpecialThreat = round2(1 - (1 - predA.pSpecial) * (1 - predB.pSpecial));
 
-    // Đánh giá thời điểm người chơi YẾU NHẤT (HP thấp, hoặc vừa cạn AP không thể tung Special, và ít có thói quen bật Thủ)
+    // Độ yếu của 1 đội: máu thấp, vừa cạn AP, ít có thói quen thủ
     const vulnScoreOf = (t, pred) => {
-      const hpWeak = Math.max(0, (100 - t.hp) / 100); // Máu càng thấp càng dễ tổn thương
-      const apDepleted = t.ap <= 1 ? 0.35 : 0;         // Cạn AP sau khi vừa xả chiêu
-      const lowGuardHabit = (1 - pred.pDefend) * 0.35; // Không có thói quen phòng thủ
+      const hpWeak = Math.max(0, (100 - t.hp) / 100);
+      const apDepleted = t.ap <= 1 ? 0.35 : 0;
+      const lowGuardHabit = (1 - pred.pDefend) * 0.35;
       return Math.min(1, hpWeak * 0.65 + apDepleted + lowGuardHabit);
     };
-
     const vulnA = vulnScoreOf(teamAInfo, predA);
     const vulnB = vulnScoreOf(teamBInfo, predB);
-    const maxVulnerability = Number(Math.max(vulnA, vulnB).toFixed(2));
+    const maxVulnerability = round2(Math.max(vulnA, vulnB));
     const weakestTeam = vulnA >= vulnB ? 'A' : 'B';
 
     const bossCanSpecial = this.bossCharge >= 2 || currentBoss.aiTier === 'APEX';
     const stateKey = this.encodeQState(combinedSpecialThreat, maxVulnerability, bossCanSpecial);
+
+    // Đã biết tình huống hiệp này (s') -> cập nhật Q cho nước đi của hiệp trước
+    let learnedFromPrevious = null;
+    if (this.pendingTransition) {
+      if (this.learnQ) learnedFromPrevious = this.applyQUpdate(this.pendingTransition, stateKey);
+      this.pendingTransition = null;
+    }
+
     const qVals = this.getQValues(stateKey);
+    const candidates = allowedActionsForState(stateKey);
+    const epsilon = typeof options.epsilon === 'number' ? options.epsilon : this.liveEpsilon(currentBoss);
 
-    // Tỷ lệ khám phá ngẫu nhiên (Epsilon):
-    // - 3 con đầu (PROBE): epsilon cao (0.65 -> 0.45) để làm phép thử thu thập dữ liệu người chơi!
-    // - Càng về sau (Ô 4..20): epsilon giảm sát về 0.04 -> AI khai thác tối đa dữ liệu đã học!
-    const iqFactor = (currentBoss.iqLevel || 30) / 100;
-    const epsilon =
-      currentBoss.aiTier === 'PROBE'
-        ? Math.max(0.45, 0.78 - iqFactor * 0.8)
-        : Math.max(0.04, 0.42 - iqFactor * 0.4);
-
-    let chosenAction = 'NORMAL_STRIKE';
-    let reasoning = '';
-
-    if (Math.random() < epsilon) {
-      // Pha Phép thử / Thăm dò (Exploration)
-      const pool = bossCanSpecial ? AI_ACTIONS : ['NORMAL_STRIKE', 'FORTIFY_GUARD'];
-      chosenAction = pool[Math.floor(Math.random() * pool.length)];
+    let chosenAction;
+    let explore = false;
+    let reasoning;
+    if (options.policy === 'random') {
+      chosenAction = candidates[Math.floor(this.rng() * candidates.length)];
+      explore = true;
+      reasoning = 'Boss đánh bừa (dùng để so sánh).';
+    } else if (this.rng() < epsilon) {
+      chosenAction = candidates[Math.floor(this.rng() * candidates.length)];
+      explore = true;
       reasoning =
         currentBoss.aiTier === 'PROBE'
-          ? `Phép thử thăm dò (IQ ${currentBoss.iqLevel}%): Thu thập thói quen tích AP & ra chiêu của 2 Phe.`
-          : `Biến chiêu ngẫu nhiên (${Math.round(epsilon * 100)}%) để tránh bị người chơi bắt bài ngược.`;
+          ? `Thăm dò: boss thử ngẫu nhiên ${pct(epsilon)} số hiệp để học thói quen của lớp.`
+          : `Thử ngẫu nhiên (${pct(epsilon)} số hiệp) để lớp không bắt bài được.`;
     } else {
-      // Pha Khai thác Trí thông minh (Exploitation: Kết hợp Q-Table + Luật Phản Xạ Chiến Thuật)
-      const candidates = bossCanSpecial ? AI_ACTIONS : ['NORMAL_STRIKE', 'FORTIFY_GUARD'];
-
-      // Bổ sung điểm ưu tiên tình huống trực tiếp từ Markov Predictor
-      const tacticalScores = {
-        NORMAL_STRIKE: qVals.NORMAL_STRIKE,
-        FORTIFY_GUARD:
-          qVals.FORTIFY_GUARD + (combinedSpecialThreat >= 0.44 ? combinedSpecialThreat * 11 : -2),
-        BOSS_SPECIAL: bossCanSpecial
-          ? qVals.BOSS_SPECIAL + (maxVulnerability >= 0.52 ? maxVulnerability * 13 : 0)
-          : -999
-      };
-
-      chosenAction = candidates.reduce((best, act) =>
-        tacticalScores[act] > tacticalScores[best] ? act : best
-      );
-
-      if (chosenAction === 'FORTIFY_GUARD') {
-        reasoning = `Bắt bài Special (${Math.round(combinedSpecialThreat * 100)}% khả năng người chơi xả Tuyệt kỹ) → Bật Khiên Hóa Thạch & Phản Đòn!`;
-      } else if (chosenAction === 'BOSS_SPECIAL') {
-        reasoning = `Phát hiện Phe ${weakestTeam} đang lộ điểm yếu (${Math.round(maxVulnerability * 100)}% suy yếu, xác suất Thủ thấp) → Tung Tuyệt Kỹ ${currentBoss.specialName}!`;
-      } else {
-        reasoning = `Q-Learning tối ưu (IQ ${currentBoss.iqLevel}%): Công kích tiêu chuẩn giữ nhịp tích Nộ chờ sơ hở.`;
-      }
+      // Chọn nước có điểm Q cao nhất trong tình huống này; lý do = tình huống + điểm
+      chosenAction = candidates.reduce((best, a) => (qVals[a] > qVals[best] ? a : best), candidates[0]);
+      const score = viNum1(qVals[chosenAction]);
+      const danger = predA.pSpecial >= predB.pSpecial ? 'A' : 'B';
+      const dangerP = Math.max(predA.pSpecial, predB.pSpecial);
+      const weakHp = weakestTeam === 'A' ? teamAInfo.hp : teamBInfo.hp;
+      const threatText =
+        combinedSpecialThreat < 0.45
+          ? 'Ít nguy cơ tuyệt kỹ'
+          : dangerP >= 0.45
+            ? `Đoán Phe ${danger} ${pct(dangerP)} sẽ tung tuyệt kỹ`
+            : `Đoán ${pct(combinedSpecialThreat)} có đội sẽ tung tuyệt kỹ`;
+      const weakText =
+        maxVulnerability >= 0.55 ? `Phe ${weakestTeam} đang yếu (${weakHp} máu)` : 'Hai đội còn khỏe';
+      const chargeText = bossCanSpecial ? 'boss đủ nộ' : 'boss chưa đủ nộ';
+      const situation = chosenAction === 'BOSS_SPECIAL' ? weakText : threatText;
+      const actionText =
+        chosenAction === 'FORTIFY_GUARD'
+          ? 'bật khiên'
+          : chosenAction === 'BOSS_SPECIAL'
+            ? 'tung tuyệt kỹ'
+            : 'đánh thường';
+      reasoning = `${situation}, ${chargeText} → ${actionText} (điểm ${score}, cao nhất).`;
     }
 
     if (chosenAction === 'BOSS_SPECIAL') {
       this.bossCharge = 0; // Xả nộ xong nạp lại
     }
 
+    const qShown = {};
+    for (const a of candidates) qShown[a] = round1(qVals[a]);
+
     const decision = {
       action: chosenAction,
+      actionLabel: ACTION_LABELS[chosenAction],
       stateKey,
+      stateLabel: describeStateKey(stateKey),
+      qValues: qShown,
+      explore,
+      epsilon: round2(epsilon),
       iqLevel: currentBoss.iqLevel,
       aiTier: currentBoss.aiTier,
+      tierLabel: TIER_LABELS[currentBoss.aiTier] || currentBoss.aiTier,
       targetFocus: weakestTeam,
       predictions: {
         teamA: predA,
@@ -250,7 +376,8 @@ class MatchDinoAiBrain {
         maxVulnerability
       },
       reasoning,
-      learnedSamples: this.roundObservations + sharedPersistentMemory.totalObservations
+      learnedFromPrevious,
+      learnedSamples: this.roundObservations + this.memory.totalObservations
     };
 
     this.lastDecisionMeta = {
@@ -260,127 +387,166 @@ class MatchDinoAiBrain {
         B: { hp: teamBInfo.hp, canAffordSpecial: teamBInfo.canAffordSpecial }
       }
     };
-
     return decision;
   }
 
   // --------------------------------------------------------------------------
-  // HỌC TĂNG CƯỜNG SAU MỖI HIỆP ĐẤU (CẬP NHẬT MARKOV + PHƯƠNG TRÌNH BELLMAN Q-TABLE)
+  // HỌC SAU MỖI HIỆP: chấm đoán đúng/sai, cập nhật chuỗi Markov, ghi (s, a, r) cho Q-learning
+  // actualMoves: { A: 'SPECIAL' | 'ATTACK' | 'DEFEND' | 'GAMBLE', B: ... }
   // --------------------------------------------------------------------------
-  learnFromRoundOutcome(actualMoves, rewardSignal) {
-    if (!this.lastDecisionMeta) return;
+  learnFromRoundOutcome(actualMoves, rewardSignal, rewardReason = '') {
+    if (!this.lastDecisionMeta) return null;
     this.roundObservations += 1;
-    sharedPersistentMemory.totalObservations += 1;
+    if (!this.training) this.memory.totalObservations += 1;
 
-    // 1. Cập nhật Ma trận Markov theo hành động THỰC TẾ người chơi vừa chọn
+    const predictionCheck = {};
     for (const letter of ['A', 'B']) {
-      const moveCategory = actualMoves[letter]; // 'SPECIAL' | 'ATTACK' | 'DEFEND' | 'GAMBLE'
-      if (!moveCategory) continue;
+      const move = actualMoves[letter];
+      if (!move) continue;
+      const pred = this.lastDecisionMeta.predictions[letter === 'A' ? 'teamA' : 'teamB'];
 
-      const snap = this.lastDecisionMeta.preSnapshot[letter];
-      const bucket = this.getTeamBucket(snap.hp, snap.canAffordSpecial);
-      const teamMem = this.teamPatterns[letter];
+      // 1. Chấm điểm dự đoán
+      const correct = pred.top === move;
+      const randomChance = 1 / Math.max(1, pred.allowed.length);
+      this.matchStats.total += 1;
+      this.matchStats.randomExpected += randomChance;
+      if (correct) this.matchStats.correct += 1;
+      if (!this.training) {
+        const ps = this.memory.predictionStats;
+        ps.total += 1;
+        ps.randomExpected = round2(ps.randomExpected + randomChance);
+        if (correct) ps.correct += 1;
+      }
+      predictionCheck[letter] = {
+        predicted: pred.top,
+        predictedLabel: MOVE_LABELS[pred.top],
+        actual: move,
+        actualLabel: MOVE_LABELS[move],
+        correct
+      };
 
-      teamMem[bucket][moveCategory] = (teamMem[bucket][moveCategory] || 0) + 1;
-      teamMem.totalMoves += 1;
-      if (moveCategory === 'SPECIAL') teamMem.specialCount += 1;
-      if (moveCategory === 'GAMBLE') teamMem.gambleCount += 1;
-      if (moveCategory === 'DEFEND' && snap.hp <= 45) teamMem.defendWhenLowCount += 1;
+      // 2. Chuỗi Markov trong trận: (hoàn cảnh, nước trước) -> nước sau
+      const byBucket = this.transitions[letter][pred.bucket] || (this.transitions[letter][pred.bucket] = {});
+      const row = byBucket[pred.prevMove] || (byBucket[pred.prevMove] = {});
+      row[move] = (row[move] || 0) + 1;
+      this.lastMoves[letter] = move;
 
-      const globalKey = bucket === 'lowHp' ? 'lowHpNoAp' : bucket;
-      if (sharedPersistentMemory.globalMarkov[globalKey]) {
-        sharedPersistentMemory.globalMarkov[globalKey][moveCategory] =
-          (sharedPersistentMemory.globalMarkov[globalKey][moveCategory] || 0) + 1;
+      // 3. Thói quen chung: chỉ học từ người chơi thật (không học từ người chơi giả khi tự luyện)
+      if (!this.training) {
+        const globalKey = pred.bucket === 'lowHp' ? 'lowHpNoAp' : pred.bucket;
+        const habits = this.memory.globalMarkov[globalKey] || (this.memory.globalMarkov[globalKey] = {});
+        habits[move] = (habits[move] || 0) + 1;
       }
     }
 
-    // 2. Cập nhật Q-Learning theo hiệu quả thực chiến của nước đi Boss vừa dùng
-    //    Reward cao khi: Boss chặn trúng Special của người chơi, hoặc Boss tung Special trúng lúc người chơi không Thủ!
-    const { stateKey, action } = this.lastDecisionMeta;
-    const qRow = this.getQValues(stateKey);
-    const alpha = 0.32; // Tốc độ học
-    const gamma = 0.75; // Hệ số chiết khấu tương lai
-    const maxNextQ = Math.max(...Object.values(qRow));
-    qRow[action] = Number(
-      (qRow[action] + alpha * (rewardSignal + gamma * 0.25 * maxNextQ - qRow[action])).toFixed(3)
-    );
+    if (actualMoves.A === 'SPECIAL' || actualMoves.B === 'SPECIAL') {
+      this.matchStats.specialsSeen += 1;
+      if (this.lastDecisionMeta.action === 'FORTIFY_GUARD') this.matchStats.specialsBlocked += 1;
+    }
 
-    savePersistentMemory();
+    // 4. Q-learning: ghi lại (s, a, r); khi biết tình huống hiệp sau (s') mới cập nhật
+    this.pendingTransition = {
+      stateKey: this.lastDecisionMeta.stateKey,
+      action: this.lastDecisionMeta.action,
+      reward: rewardSignal
+    };
+
+    this.saveIfShared();
+
+    return {
+      reward: round1(rewardSignal),
+      rewardReason,
+      predictionCheck,
+      matchStats: this.getMatchStats()
+    };
   }
 
+  // Chỉ ghi file khi đang dùng bộ nhớ thật (không ghi khi tự luyện hoặc khi test)
+  saveIfShared() {
+    if (!this.training && this.memory === sharedPersistentMemory) savePersistentMemory();
+  }
+
+  getMatchStats() {
+    const s = this.matchStats;
+    return {
+      rounds: this.roundObservations,
+      correct: s.correct,
+      total: s.total,
+      randomExpected: round1(s.randomExpected),
+      accuracy: s.total ? round2(s.correct / s.total) : 0,
+      specialsSeen: s.specialsSeen,
+      specialsBlocked: s.specialsBlocked
+    };
+  }
+
+  // Hết trận: cập nhật Q cho hiệp cuối (không còn hiệp sau) và lưu bộ nhớ
   finalizeMatchLearning() {
-    sharedPersistentMemory.matchesLearned += 1;
-    savePersistentMemory();
+    if (this.pendingTransition) {
+      if (this.learnQ) this.applyQUpdate(this.pendingTransition, null);
+      this.pendingTransition = null;
+    }
+    if (!this.training) this.memory.matchesLearned += 1;
+    this.saveIfShared();
+    return this.getMatchStats();
   }
 }
 
-// ============================================================================
-// CƠ CHẾ 3 XÚC XẮC GAMBLING (ALL-IN TOÀN BỘ SỐ AP HIỆN TẠI >= AP CỦA SPECIAL)
-// - Xúc xắc 1: Chẵn = May mắn | Lẻ = Xui xẻo
-// - Xúc xắc 2: Chẵn = Uy lực bạo phát | Lẻ = Uy lực suy giảm
-// - Xúc xắc 3: Chẵn = Đột biến xuyên 100% giáp Boss + Hồi máu | Lẻ = Phản phệ / Hở sườn
-// (Tuyệt đối KHÔNG trả về chuỗi giải thích lộ luật "chẵn/lẻ" lên màn hình người chơi!)
-// ============================================================================
-function rollThreeGamblingDice(apSpent, baseSpecialPower = 34) {
-  const d1 = Math.floor(Math.random() * 6) + 1;
-  const d2 = Math.floor(Math.random() * 6) + 1;
-  const d3 = Math.floor(Math.random() * 6) + 1;
+// Bảng Q đọc được (tiếng Việt) cho trang Admin và báo cáo
+function describeQTable(memory = sharedPersistentMemory) {
+  return ALL_STATE_KEYS.map((stateKey) => {
+    const q = memory.qTable[stateKey] || initialQValues();
+    const allowed = allowedActionsForState(stateKey);
+    const best = allowed.reduce((b, a) => (q[a] > q[b] ? a : b), allowed[0]);
+    return {
+      stateKey,
+      stateLabel: describeStateKey(stateKey),
+      learned: Boolean(memory.qTable[stateKey]),
+      values: Object.fromEntries(AI_ACTIONS.map((a) => [a, allowed.includes(a) ? round1(q[a]) : null])),
+      best,
+      bestLabel: ACTION_LABELS[best]
+    };
+  });
+}
 
-  const isD1Even = d1 % 2 === 0; // Xúc xắc 1: May mắn vs Xui xẻo
-  const isD2Even = d2 % 2 === 0; // Xúc xắc 2: Uy lực đòn tấn công
-  const isD3Even = d3 % 2 === 0; // Xúc xắc 3: Hiệu ứng xuyên giáp / hồi máu vs phản chấn
-
-  // Tính quy mô sức mạnh theo toàn bộ lượng AP mang ra cược tất tay
-  const apScale = Math.max(1, apSpent / 4);
-  const rawBase = baseSpecialPower * (0.85 + 0.28 * apScale);
-
-  // Áp dụng quy tắc Chẵn / Lẻ ngầm cho 3 viên xúc xắc
-  const fortuneMult = isD1Even ? 1.25 : 0.58;
-  const powerMult = isD2Even ? 1.32 + d2 * 0.04 : 0.62 + d2 * 0.03;
-
-  let attackPower = Math.round(rawBase * fortuneMult * powerMult);
-  let pierceAllArmor = false;
-  let selfHeal = 0;
-  let selfBacklash = 0;
-
-  if (isD3Even) {
-    pierceAllArmor = true; // Phá xuyên giáp Khiên của Boss A.I!
-    if (isD1Even) {
-      selfHeal = 8 + d3 * 2;
-    } else {
-      selfHeal = 4;
-    }
-  } else {
-    if (!isD1Even) {
-      // Đã xui ở viên 1 lại lẻ ở viên 3 -> phản chấn tự nổ mất máu!
-      selfBacklash = 6 + d3;
-      attackPower = Math.max(6, Math.round(attackPower * 0.75));
-    }
-  }
-
-  // Trường hợp Đại Cát (cả 3 viên bí mật đều hợp vận): nổ sát thương khổng lồ!
-  const evenCount = (isD1Even ? 1 : 0) + (isD2Even ? 1 : 0) + (isD3Even ? 1 : 0);
-  if (evenCount === 3) {
-    attackPower = Math.round(attackPower * 1.18);
-  }
-
+function getSharedMemorySummary() {
+  const m = sharedPersistentMemory;
   return {
-    dice: [d1, d2, d3],
-    apSpent,
-    attackPower: Math.max(5, attackPower),
-    pierceAllArmor,
-    selfHeal,
-    selfBacklash,
-    tierCode: evenCount // Chỉ dùng để chọn hiệu ứng nổ pháo sáng 3D, không lộ luật chẵn/lẻ!
+    matchesLearned: m.matchesLearned,
+    totalObservations: m.totalObservations,
+    selfPlayRounds: m.selfPlay ? m.selfPlay.rounds : 0,
+    predictionStats: { ...m.predictionStats }
+  };
+}
+
+function getAiStatsSnapshot() {
+  const m = sharedPersistentMemory;
+  return {
+    summary: getSharedMemorySummary(),
+    selfPlay: m.selfPlay,
+    habits: m.globalMarkov,
+    qTable: describeQTable(m),
+    params: { alpha: ALPHA, gamma: GAMMA, localWeight: LOCAL_WEIGHT, priorWeight: PRIOR_WEIGHT }
   };
 }
 
 module.exports = {
   EXPEDITION_BOARD_20,
   MatchDinoAiBrain,
-  rollThreeGamblingDice,
-  getSharedMemorySummary: () => ({
-    matchesLearned: sharedPersistentMemory.matchesLearned,
-    totalObservations: sharedPersistentMemory.totalObservations
-  })
+  rollThreeGamblingDice, // Giữ để tương thích: luật xúc xắc nằm ở battleRules.js
+  AI_ACTIONS,
+  MOVES,
+  ALPHA,
+  GAMMA,
+  ACTION_LABELS,
+  MOVE_LABELS,
+  TIER_LABELS,
+  ALL_STATE_KEYS,
+  MEMORY_FILE,
+  describeStateKey,
+  describeQTable,
+  createEmptyMemory,
+  normalizeMemory,
+  loadPersistentMemory,
+  getSharedMemorySummary,
+  getAiStatsSnapshot
 };

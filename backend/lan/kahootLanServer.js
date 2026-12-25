@@ -29,14 +29,22 @@ const quizRouter = require('../routes/quizzes');
 const { REPRESENTATIVE_CREATURES, EXPEDITION_BOARD_20 } = require('./lanCreaturesData');
 const {
   MatchDinoAiBrain,
-  rollThreeGamblingDice,
+  TIER_LABELS,
   getSharedMemorySummary
 } = require('./dinoAiBrain');
+// Luật tính hiệp đấu dùng chung với script tự luyện AI (scripts/train-boss-ai.mjs)
+const {
+  GAMBLE_SKILL_ID,
+  buildSkillsWithGambling,
+  isSkillAffordableForTeam,
+  getAllowedMoveCategories,
+  computeQuestionApGain,
+  resolveRoundRules
+} = require('./battleRules');
 
 const rooms = new Map(); // Key: pin (6 chữ số) -> Room Object trên RAM
 
 const PLAYER_AVATARS = ['🧬', '🦖', '🦕', '🐙', '🦋', '🚀', '🦈', '🦣'];
-const GAMBLE_SKILL_ID = 9999;
 
 // Thời lượng các pha (giây)
 const CREATURE_VOTE_SECONDS = 20;
@@ -52,31 +60,7 @@ function getCreatureById(id) {
   );
 }
 
-// Tạo bộ kỹ năng đầy đủ của đội (4 chiêu gốc + lựa chọn thứ 5: XÚC XẮC GAMBLING TẤT TAY AP!)
-function buildSkillsWithGambling(creature, currentTeamAp) {
-  const specialSkill = creature.skills.find((s) => s.isSpecial) || creature.skills[creature.skills.length - 1];
-  const minGambleAp = specialSkill ? specialSkill.apCost : 3;
-  const effectiveApCost = Math.max(minGambleAp, currentTeamAp || 0);
-
-  const gambleOption = {
-    maSkill: GAMBLE_SKILL_ID,
-    tenSkill: '🎲 Xúc Xắc Định Mệnh (GAMBLING)',
-    loaiSkill: 'GAMBLE',
-    apCost: effectiveApCost,
-    minApRequired: minGambleAp,
-    isGambling: true,
-    isSpecial: false,
-    attackPower: 0,
-    defensePower: 0,
-    xuyenGiap: 0,
-    phanDon: 0,
-    hoiMau: 0,
-    animType: 'gamble_dice',
-    moTa: `Cược tất tay toàn bộ AP hiện có (tối thiểu ${minGambleAp} AP) vào 3 viên xúc xắc bí ẩn — Có thể bùng nổ sát thương xuyên thủng cả khiên A.I hoặc gặp biến cố khó lường!`
-  };
-
-  return [...creature.skills, gambleOption];
-}
+// buildSkillsWithGambling, isSkillAffordableForTeam: chuyển sang battleRules.js
 
 function getCurrentBoss(room) {
   if (!room?.expedition) return null;
@@ -372,8 +356,9 @@ function finishMatch(room, opts = {}) {
   clearRoomTimers(room);
   room.state = 'finished';
 
+  let aiStats = null;
   if (room.expedition?.aiBrain) {
-    room.expedition.aiBrain.finalizeMatchLearning();
+    aiStats = room.expedition.aiBrain.finalizeMatchLearning() || null;
   }
 
   const killsA = room.teams.A.kills;
@@ -450,6 +435,7 @@ function finishMatch(room, opts = {}) {
     hpB,
     scoreA,
     scoreB,
+    aiStats, // P5: "AI đã đoán đúng X/Y nước đi của lớp"
     expedition: buildExpeditionSnapshot(room),
     teamA: {
       key: 'A',
@@ -873,12 +859,8 @@ function revealCurrentQuestion(room) {
 
   // Cả 2 bên cùng tập trả lời câu hỏi khi Boss tấn công:
   // Trả lời đúng càng nhiều càng có nhiều Điểm Hành Động (AP), đội nhanh hơn nhận thêm +1 AP thưởng tốc độ!
-  const computeApReward = (stat, isFaster) => {
-    if (stat.correct === 0) return 1; // Hồi 1 AP cơ bản
-    let ap = stat.accuracy >= 0.8 ? 4 : stat.accuracy >= 0.5 ? 3 : 2;
-    if (isFaster) ap += 1;
-    return Math.min(5, ap);
-  };
+  const computeApReward = (stat, isFaster) =>
+    computeQuestionApGain(stat.correct, stat.accuracy, isFaster);
 
   const apGainA = computeApReward(statA, !isTie && statA.average > statB.average);
   const apGainB = computeApReward(statB, !isTie && statB.average > statA.average);
@@ -952,12 +934,6 @@ function revealCurrentQuestion(room) {
 // PHA 3: BẦU CHỌN HÀNH ĐỘNG (CÔNG / THỦ / SPECIAL / 🎲 GAMBLING 3 XÚC XẮC)
 //        & ĐẤU TRÍ VỚI QUÁI THÚ A.I HỌC CHIẾN THUẬT!
 // ============================================================================
-function isSkillAffordableForTeam(skill, teamAp) {
-  if (skill.isGambling) {
-    return teamAp >= (skill.minApRequired || 3);
-  }
-  return skill.apCost <= teamAp;
-}
 
 function decideTeamMove(room, letter) {
   const team = room.teams[letter];
@@ -1074,8 +1050,18 @@ function startActionVoting(room) {
   const aiBrain = room.expedition.aiBrain;
   const specA = creatureA.skills.find((s) => s.isSpecial);
   const specB = creatureB.skills.find((s) => s.isSpecial);
-  const previewPredA = aiBrain.predictTeamProbabilities('A', room.teams.A.hp, room.teams.A.ap >= (specA?.apCost || 4));
-  const previewPredB = aiBrain.predictTeamProbabilities('B', room.teams.B.hp, room.teams.B.ap >= (specB?.apCost || 4));
+  const previewPredA = aiBrain.predictTeamProbabilities(
+    'A',
+    room.teams.A.hp,
+    room.teams.A.ap >= (specA?.apCost || 4),
+    getAllowedMoveCategories(creatureA, room.teams.A.ap)
+  );
+  const previewPredB = aiBrain.predictTeamProbabilities(
+    'B',
+    room.teams.B.hp,
+    room.teams.B.ap >= (specB?.apCost || 4),
+    getAllowedMoveCategories(creatureB, room.teams.B.ap)
+  );
 
   sendJson(room.hostWs, {
     type: 'BATTLE_ACTION_STARTED',
@@ -1088,7 +1074,10 @@ function startActionVoting(room) {
       iqLevel: currentBoss.iqLevel,
       aiTier: currentBoss.aiTier,
       predA: previewPredA,
-      predB: previewPredB
+      predB: previewPredB,
+      // Thêm (P5): tên giai đoạn và số lần đoán đúng từ đầu trận
+      tierLabel: TIER_LABELS[currentBoss.aiTier] || currentBoss.aiTier,
+      matchStats: aiBrain.getMatchStats ? aiBrain.getMatchStats() : null
     },
     teamA: {
       hp: room.teams.A.hp,
@@ -1181,107 +1170,54 @@ function resolveBattleRound(room) {
   // 1. BỘ NÃO A.I RA QUYẾT ĐỊNH TRƯỚC KHI LẬT PHIẾU NGƯỜI CHƠI!
   const bossDecision = aiBrain.chooseBossMove(
     currentBoss,
-    { hp: room.teams.A.hp, ap: room.teams.A.ap, canAffordSpecial: room.teams.A.ap >= specCostA },
-    { hp: room.teams.B.hp, ap: room.teams.B.ap, canAffordSpecial: room.teams.B.ap >= specCostB }
+    {
+      hp: room.teams.A.hp,
+      ap: room.teams.A.ap,
+      canAffordSpecial: room.teams.A.ap >= specCostA,
+      allowedMoves: getAllowedMoveCategories(creatureA, room.teams.A.ap)
+    },
+    {
+      hp: room.teams.B.hp,
+      ap: room.teams.B.ap,
+      canAffordSpecial: room.teams.B.ap >= specCostB,
+      allowedMoves: getAllowedMoveCategories(creatureB, room.teams.B.ap)
+    }
   );
 
   // 2. CHỐT PHIẾU BẦU CỦA PHE A & PHE B
   const decA = decideTeamMove(room, 'A');
   const decB = decideTeamMove(room, 'B');
 
-  const evaluateTeamAttackOnBoss = (letter, dec, creature) => {
-    const team = room.teams[letter];
-    const sk = dec.skill;
-    const specialRef = creature.skills.find((s) => s.isSpecial);
-    let apSpent = sk.isGambling ? team.ap : sk.apCost;
-    apSpent = Math.min(team.ap, Math.max(0, apSpent));
+  // 3. TÍNH KẾT QUẢ HIỆP BẰNG LUẬT CHUNG (battleRules.js, dùng chung với script tự luyện AI)
+  const nextTile =
+    room.expedition.currentTileIdx + 1 < room.expedition.board.length
+      ? room.expedition.board[room.expedition.currentTileIdx + 1]
+      : null;
+  const outcome = resolveRoundRules({
+    teams: { A: room.teams.A, B: room.teams.B },
+    skills: { A: decA.skill, B: decB.skill },
+    specialPower: {
+      A: creatureA.skills.find((s) => s.isSpecial)?.attackPower,
+      B: creatureB.skills.find((s) => s.isSpecial)?.attackPower
+    },
+    boss: currentBoss,
+    nextBoss: nextTile,
+    bossAction: bossDecision.action,
+    targetFocus: bossDecision.targetFocus
+  });
+  const { evalA, evalB, resA, resB, totalDamageOnBoss, bossDefeated, killWinner } = outcome;
 
-    let rawAttack = sk.attackPower || 0;
-    let pierce = sk.xuyenGiap || 0;
-    let pierceAll = false;
-    let selfHeal = sk.hoiMau || 0;
-    let selfBacklash = 0;
-    let diceResult = null;
-    let moveCategory = 'ATTACK';
-
-    if (sk.isGambling) {
-      moveCategory = 'GAMBLE';
-      diceResult = rollThreeGamblingDice(apSpent, specialRef?.attackPower || 36);
-      rawAttack = diceResult.attackPower;
-      pierceAll = diceResult.pierceAllArmor;
-      selfHeal += diceResult.selfHeal;
-      selfBacklash = diceResult.selfBacklash;
-    } else if (sk.isSpecial) {
-      moveCategory = 'SPECIAL';
-    } else if (sk.loaiSkill === 'DEFEND') {
-      moveCategory = 'DEFEND';
-    }
-
-    // Sát thương gây lên Boss A.I (nếu Boss bật FORTIFY_GUARD sẽ chặn đòn trừ khi Gambling xuyên 100% giáp!)
-    let damageToBoss = 0;
-    let blockedByBoss = 0;
-    let counterFromBoss = 0;
-
-    if (rawAttack > 0) {
-      if (bossDecision.action === 'FORTIFY_GUARD' && !pierceAll) {
-        const effectiveBossGuard = Math.max(0, currentBoss.guardPower - pierce);
-        damageToBoss = Math.max(2, rawAttack - effectiveBossGuard);
-        blockedByBoss = Math.max(0, rawAttack - damageToBoss);
-        counterFromBoss = currentBoss.counterDmg || 0;
-      } else {
-        damageToBoss = rawAttack;
-      }
-    } else if (sk.loaiSkill === 'DEFEND' && sk.phanDon > 0 && bossDecision.action !== 'FORTIFY_GUARD') {
-      // Khi đội bật Khiên Phản Đòn và Boss lao vào tấn công -> Boss ăn sát thương phản đòn!
-      damageToBoss = sk.phanDon;
-    }
-
-    return {
-      letter,
-      moveCategory,
-      skill: sk,
-      apSpent,
-      damageToBoss,
-      blockedByBoss,
-      counterFromBoss,
-      defensePower: sk.loaiSkill === 'DEFEND' ? sk.defensePower : 0,
-      selfHeal,
-      selfBacklash,
-      diceResult
-    };
-  };
-
-  const evalA = evaluateTeamAttackOnBoss('A', decA, creatureA);
-  const evalB = evaluateTeamAttackOnBoss('B', decB, creatureB);
-
-  // Trừ AP đã dùng
-  room.teams.A.ap = Math.max(0, room.teams.A.ap - evalA.apSpent);
-  room.teams.B.ap = Math.max(0, room.teams.B.ap - evalB.apSpent);
-
+  // 4. GHI KẾT QUẢ VÀO PHÒNG: AP, máu, sát thương, máu boss, chiến công hạ gục
+  room.teams.A.ap = outcome.apAfter.A;
+  room.teams.B.ap = outcome.apAfter.B;
+  room.teams.A.hp = resA.hp;
+  room.teams.B.hp = resB.hp;
   room.teams.A.totalDamageDealt += evalA.damageToBoss;
   room.teams.B.totalDamageDealt += evalB.damageToBoss;
 
-  // 3. CẬP NHẬT MÁU BOSS A.I & XÉT ĐỘI GIÀNH CHIẾN CÔNG HẠ GỤC (KILL CREDIT 💀)
-  const totalDamageOnBoss = evalA.damageToBoss + evalB.damageToBoss;
-  let bossDefeated = false;
-  let killWinner = null;
   let nextBoss = null;
-  let overkillDmg = 0;
-
-  if (totalDamageOnBoss >= currentBoss.currentHp && currentBoss.currentHp > 0) {
-    bossDefeated = true;
-    overkillDmg = totalDamageOnBoss - currentBoss.currentHp;
-    currentBoss.currentHp = 0;
-
-    // Xác định đội tung đòn kết liễu uy lực hơn trong hiệp hạ gục
-    if (evalA.damageToBoss > evalB.damageToBoss) {
-      killWinner = 'A';
-    } else if (evalB.damageToBoss > evalA.damageToBoss) {
-      killWinner = 'B';
-    } else {
-      killWinner = room.teams.A.score >= room.teams.B.score ? 'A' : 'B';
-    }
-
+  currentBoss.currentHp = outcome.bossHpAfter;
+  if (bossDefeated) {
     currentBoss.defeatedBy = killWinner;
     room.teams[killWinner].kills += 1;
     room.teams[killWinner].defeatedMonsters.push({
@@ -1292,94 +1228,23 @@ function resolveBattleRound(room) {
     });
 
     // Tiến lên 1 ô trên Bàn cờ 20 Sinh vật (2 model sinh vật đi tiếp lắc người về phía trước!)
-    if (room.expedition.currentTileIdx + 1 < room.expedition.board.length) {
+    if (nextTile) {
       room.expedition.currentTileIdx += 1;
-      nextBoss = room.expedition.board[room.expedition.currentTileIdx];
-      // Sát thương dư chấn nhẹ (tối đa 35% máu quái sau) giúp nhịp 20 câu đi mượt qua bàn cờ
-      if (overkillDmg > 4) {
-        const carry = Math.min(Math.floor(nextBoss.maxHp * 0.35), Math.floor(overkillDmg * 0.35));
-        nextBoss.currentHp = Math.max(10, nextBoss.currentHp - carry);
-      }
+      nextBoss = nextTile;
+      nextBoss.currentHp = outcome.nextBossHpAfter;
     } else {
       room.expedition.allCleared = true;
     }
-  } else {
-    currentBoss.currentHp = Math.max(0, currentBoss.currentHp - totalDamageOnBoss);
   }
 
-  // 4. TÍNH ĐÒN TẤN CÔNG / PHẢN KÍCH CỦA BOSS A.I LÊN PHE A & PHE B
-  //    (Nếu Boss bị hạ gục chớp nhoáng ngay trong hiệp này, đòn quẫy cuối của Boss giảm 40% uy lực)
-  const bossStrikeScale = bossDefeated ? 0.6 : 1.0;
-
-  const applyBossDamageToTeam = (letter, evalSelf) => {
-    const team = room.teams[letter];
-    const hpBefore = team.hp;
-    let incomingFromBoss = 0;
-
-    if (bossDecision.action === 'NORMAL_STRIKE') {
-      incomingFromBoss = Math.round(currentBoss.baseAtk * bossStrikeScale);
-    } else if (bossDecision.action === 'BOSS_SPECIAL') {
-      // Nhắm trọng tâm vào phe đang lộ điểm yếu nhất mà A.I vừa phát hiện!
-      const focusMult = bossDecision.targetFocus === letter ? 1.0 : 0.72;
-      incomingFromBoss = Math.round(currentBoss.specialAtk * focusMult * bossStrikeScale);
-    }
-
-    const blocked = Math.min(incomingFromBoss, evalSelf.defensePower);
-    const netBossStrike = Math.max(0, incomingFromBoss - evalSelf.defensePower);
-    const totalDamageTaken = netBossStrike + evalSelf.counterFromBoss + evalSelf.selfBacklash;
-
-    let hpAfter = Math.max(0, hpBefore - totalDamageTaken);
-    let knockedDownRecovered = false;
-
-    if (hpAfter === 0) {
-      // Choáng hồi sức để tiếp tục hành trình 20 câu: mất sạch AP hiện tại, hồi lại 45 HP!
-      knockedDownRecovered = true;
-      team.ap = 0;
-      hpAfter = 45;
-    } else if (evalSelf.selfHeal > 0) {
-      hpAfter = Math.min(team.maxHp, hpAfter + evalSelf.selfHeal);
-    }
-
-    team.hp = hpAfter;
-
-    return {
-      hpBefore,
-      hp: hpAfter,
-      damageToBoss: evalSelf.damageToBoss,
-      blockedByBoss: evalSelf.blockedByBoss,
-      damageTaken: totalDamageTaken,
-      counterTaken: evalSelf.counterFromBoss,
-      selfBacklash: evalSelf.selfBacklash,
-      blocked,
-      healed: knockedDownRecovered ? 0 : evalSelf.selfHeal,
-      knockedDownRecovered,
-      diceResult: evalSelf.diceResult,
-      apSpent: evalSelf.apSpent
-    };
-  };
-
-  const resA = applyBossDamageToTeam('A', evalA);
-  const resB = applyBossDamageToTeam('B', evalB);
-
-  // 5. TÍNH TÍN HIỆU THƯỞNG (REWARD) ĐỂ BỘ NÃO Q-LEARNING CỦA A.I KHÔN HƠN Ở HIỆP SAU!
-  let aiReward = 0;
-  if (bossDecision.action === 'FORTIFY_GUARD') {
-    const blockedTotal = evalA.blockedByBoss + evalB.blockedByBoss;
-    const caughtSpecial = evalA.moveCategory === 'SPECIAL' || evalB.moveCategory === 'SPECIAL';
-    aiReward = caughtSpecial ? 16 + blockedTotal * 0.3 : blockedTotal > 0 ? 5 : -8;
-  } else if (bossDecision.action === 'BOSS_SPECIAL') {
-    const dealtTotal = resA.damageTaken + resB.damageTaken;
-    const gotBlocked = resA.blocked + resB.blocked > 22;
-    aiReward = gotBlocked ? -6 : 8 + dealtTotal * 0.35;
-  } else {
-    aiReward = (resA.damageTaken + resB.damageTaken) * 0.25 - totalDamageOnBoss * 0.1;
-  }
-  if (resA.knockedDownRecovered || resB.knockedDownRecovered) aiReward += 12;
-
-  aiBrain.learnFromRoundOutcome(
-    { A: evalA.moveCategory, B: evalB.moveCategory },
-    aiReward
-  );
+  // 5. TÍN HIỆU THƯỞNG (REWARD) ĐỂ BỘ NÃO Q-LEARNING CỦA A.I KHÔN HƠN Ở HIỆP SAU
+  const aiReward = outcome.reward.value;
+  const aiLearn =
+    aiBrain.learnFromRoundOutcome(
+      { A: evalA.moveCategory, B: evalB.moveCategory },
+      aiReward,
+      outcome.reward.reason
+    ) || null;
 
   room.expedition.lastAiTelemetry = {
     bossName: bossBeforeSnapshot.name,
@@ -1388,7 +1253,12 @@ function resolveBattleRound(room) {
     aiTier: bossBeforeSnapshot.aiTier,
     reasoning: bossDecision.reasoning,
     predictions: bossDecision.predictions,
-    learnedSamples: bossDecision.learnedSamples + 1
+    learnedSamples: bossDecision.learnedSamples + 1,
+    // Thêm cho lớp phủ "Bộ não A.I" (P5)
+    reward: aiLearn ? aiLearn.reward : null,
+    rewardReason: aiLearn ? aiLearn.rewardReason : null,
+    predictionCheck: aiLearn ? aiLearn.predictionCheck : null,
+    matchStats: aiLearn ? aiLearn.matchStats : null
   };
 
   const isMatchOver =
@@ -1422,7 +1292,20 @@ function resolveBattleRound(room) {
       reasoning: bossDecision.reasoning,
       iqLevel: bossBeforeSnapshot.iqLevel,
       aiTier: bossBeforeSnapshot.aiTier,
-      predictions: bossDecision.predictions
+      predictions: bossDecision.predictions,
+      // Thêm cho lớp phủ "Bộ não A.I" (P5): boss nghĩ gì, được thưởng/phạt, đoán đúng/sai
+      actionLabel: bossDecision.actionLabel,
+      tierLabel: bossDecision.tierLabel,
+      stateKey: bossDecision.stateKey,
+      stateLabel: bossDecision.stateLabel,
+      qValues: bossDecision.qValues,
+      explore: bossDecision.explore,
+      epsilon: bossDecision.epsilon,
+      learnedFromPrevious: bossDecision.learnedFromPrevious || null,
+      reward: aiLearn ? aiLearn.reward : null,
+      rewardReason: aiLearn ? aiLearn.rewardReason : null,
+      predictionCheck: aiLearn ? aiLearn.predictionCheck : null,
+      matchStats: aiLearn ? aiLearn.matchStats : null
     },
     bossDefeated,
     killWinner,
@@ -2081,5 +1964,7 @@ module.exports = {
   PLAYER_AVATARS,
   GAMBLE_SKILL_ID,
   filterQuestionsByTopic,
-  selectQuestionsByTopic
+  selectQuestionsByTopic,
+  // Chỉ dùng cho test tự động (backend/tests): chạy thử 1 hiệp với phòng giả
+  __test__: { resolveBattleRound }
 };

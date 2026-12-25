@@ -212,9 +212,9 @@ function App() {
         <LoginRegisterScreen onAuthSuccess={() => setIsAuthenticated(true)} />
         <button
           onClick={() => setGuestLanMode(true)}
-          className="fixed bottom-5 right-5 z-50 px-5 py-3 rounded-2xl bg-gradient-to-r from-neonPurple to-cyan-500 text-white font-orbitron text-xs font-bold shadow-[0_0_25px_rgba(167,139,250,0.5)] hover:scale-105 transition-all"
+          className="fixed bottom-5 right-5 z-50 px-5 py-3 rounded-xl bg-transparent border border-neonCyan/50 text-neonCyan hover:text-white hover:border-neonCyan font-exo text-sm font-bold transition-all"
         >
-          📱 VÀO NHANH PHÒNG KAHOOT LAN (NHẬP PIN)
+          Vào phòng bằng mã PIN
         </button>
       </div>
     );

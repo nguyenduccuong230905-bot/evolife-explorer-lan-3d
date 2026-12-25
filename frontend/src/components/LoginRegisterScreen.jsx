@@ -131,7 +131,7 @@ const LoginRegisterScreen = ({ onAuthSuccess }) => {
         setViewMode('login');
 
         // Hiện thông báo thành công
-        setErrorMsg('Đổi mật mã thành công! Bạn hãy tiến hành Đăng nhập lại.');
+        setErrorMsg('Đổi mật khẩu thành công! Bạn hãy tiến hành Đăng nhập lại.');
 
         // Xóa mật khẩu đã nhập
         setFormData({ ...formData, password: '' });
@@ -212,8 +212,8 @@ const LoginRegisterScreen = ({ onAuthSuccess }) => {
             </h2>
 
             {/* Dòng mô tả phụ — thay đổi tùy theo chế độ (forgot → text khác) */}
-            <p className="text-xs text-gray-400 mt-2 tracking-widest uppercase">
-              {viewMode === 'forgot' ? 'QUẢN LÝ TIỆN ÍCH' : 'Hệ Thống Phân Tích Lịch Sử'}
+            <p className="text-sm text-gray-400 mt-2">
+              {viewMode === 'forgot' ? 'Quản lý tiện ích' : 'Khám phá lịch sử sự sống'}
             </p>
           </div>
 
@@ -222,7 +222,7 @@ const LoginRegisterScreen = ({ onAuthSuccess }) => {
 
             {/* --- Ô nhập TÊN ĐĂNG NHẬP (luôn hiện ở cả 3 chế độ) --- */}
             <div>
-              <label className="block text-xs font-bold text-neonPurple uppercase tracking-wider mb-2">Tên định danh</label>
+              <label className="block text-sm font-bold text-neonPurple mb-2">Tên đăng nhập</label>
               <input
                 type="text"
                 name="username"                    // name dùng trong handleChange để biết cập nhật trường nào
@@ -239,7 +239,7 @@ const LoginRegisterScreen = ({ onAuthSuccess }) => {
             {viewMode !== 'login' && (
               <div>
                 {/* Label thay đổi tùy chế độ: ở Forgot thêm ghi chú "(Để xác thực)" */}
-                <label className="block text-xs font-bold text-neonPurple uppercase tracking-wider mb-2">Email {viewMode === 'forgot' && '(Để xác thực)'}</label>
+                <label className="block text-sm font-bold text-neonPurple mb-2">Email {viewMode === 'forgot' && '(Để xác thực)'}</label>
                 <input
                   type="email"                     // type="email": trình duyệt tự validate định dạng email
                   name="email"
@@ -254,9 +254,9 @@ const LoginRegisterScreen = ({ onAuthSuccess }) => {
 
             {/* --- Ô nhập MẬT KHẨU (luôn hiện, label thay đổi theo chế độ) --- */}
             <div>
-              {/* Ở chế độ Forgot → label "Mật mã mới", bình thường → "Mật mã" */}
-              <label className="block text-xs font-bold text-neonPurple uppercase tracking-wider mb-2">
-                {viewMode === 'forgot' ? 'Mật mã mới' : 'Mật mã'}
+              {/* Ở chế độ Forgot → label "Mật khẩu mới", bình thường → "Mật khẩu" */}
+              <label className="block text-sm font-bold text-neonPurple mb-2">
+                {viewMode === 'forgot' ? 'Mật khẩu mới' : 'Mật khẩu'}
               </label>
               <input
                 type="password"                   // type="password": ẩn ký tự bằng dấu chấm
@@ -270,7 +270,7 @@ const LoginRegisterScreen = ({ onAuthSuccess }) => {
             </div>
           </div>
 
-          {/* === LINK "QUÊN MẬT MÃ?" (Chỉ hiện ở chế độ Login) === */}
+          {/* === LINK "QUÊN MẬT KHẨU?" (Chỉ hiện ở chế độ Login) === */}
           {viewMode === 'login' && (
             <div className="flex justify-end">
               {/* Dùng <span> thay <a> vì không navigate đến URL mới, chỉ đổi viewMode */}
@@ -278,7 +278,7 @@ const LoginRegisterScreen = ({ onAuthSuccess }) => {
                 onClick={() => { setViewMode('forgot'); setErrorMsg(''); }}  // Chuyển sang chế độ Forgot
                 className="text-xs text-neonCyan hover:text-white cursor-pointer transition-colors"
               >
-                Quên mật mã?
+                Quên mật khẩu?
               </span>
             </div>
           )}
@@ -303,8 +303,8 @@ const LoginRegisterScreen = ({ onAuthSuccess }) => {
             <span className="absolute inset-0 w-1/4 h-full bg-white/30 skew-x-12 -translate-x-full group-hover:animate-[shine_0.8s_ease-out]"></span>
 
             {/* Text nút thay đổi tùy chế độ và trạng thái loading */}
-            {/* loading → "ĐANG XỬ LÝ..." | login → "KHỞI CHẠY" | register → "GHI DANH HỒ SƠ" | forgot → "CẤP LẠI QUYỀN" */}
-            {loading ? 'ĐANG XỬ LÝ...' : (viewMode === 'login' ? 'KHỞI CHẠY' : (viewMode === 'register' ? 'GHI DANH HỒ SƠ' : 'CẤP LẠI QUYỀN'))}
+            {/* loading → "Đang xử lý..." | login → "Đăng nhập" | register → "Ghi danh hồ sơ" | forgot → "Cấp lại quyền" */}
+            {loading ? 'Đang xử lý...' : (viewMode === 'login' ? 'Đăng nhập' : (viewMode === 'register' ? 'Ghi danh hồ sơ' : 'Cấp lại quyền'))}
           </button>
 
           {/* === LINK QUAY LẠI ĐĂNG NHẬP (Chỉ hiện ở chế độ Forgot) === */}

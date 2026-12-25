@@ -12,7 +12,8 @@ const PlanetMiniMap = ({
   onSelectPlanet,
   viewMode = 'globe'
 }) => {
-  const [isExpanded, setIsExpanded] = useState(true);
+  // Mặc định thu gọn để radar không che panel sinh vật (mở bằng nút ở góc dưới phải)
+  const [isExpanded, setIsExpanded] = useState(false);
   const [hoveredBody, setHoveredBody] = useState(null);
 
   const currentBody =

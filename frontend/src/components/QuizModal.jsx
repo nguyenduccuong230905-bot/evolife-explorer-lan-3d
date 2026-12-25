@@ -329,8 +329,8 @@ const QuizModal = ({ isOpen, onClose, quizPoints, setQuizPoints, quizCreature, u
           {/* Tiêu đề quiz - font Orbitron (font khoa học viễn tưởng) */}
           {/* drop-shadow: hiệu ứng phát sáng chữ */}
           <span className="text-neonCyan font-orbitron font-bold text-2xl drop-shadow-[0_0_5px_rgba(0,245,255,0.8)]">
-            {/* Hiển thị tên sinh vật bên cạnh nếu đã chọn, hoặc TOÀN DIỆN */}
-            EVO QUIZ {quizCreature ? `- ${quizCreature.name_vn}` : 'TOÀN DIỆN'}
+            {/* Hiển thị tên sinh vật bên cạnh nếu đã chọn */}
+            Quiz{quizCreature ? ` - ${quizCreature.name_vn}` : ''}
           </span>
           {/* Hiển thị tổng điểm quiz của người chơi */}
           <div className="pr-8 text-right">

@@ -28,6 +28,10 @@ const PERIODS = [
 // ============================================================================
 // COMPONENT: Header
 // ============================================================================
+// Kiểu chung cho các nút phụ trên header: viền mảnh, 1 màu nhấn cyan, không phát sáng
+const NAV_BTN =
+  'flex-shrink-0 cursor-pointer h-9 px-2.5 xl:px-3 flex items-center justify-center gap-1.5 rounded-lg border border-neonCyan/30 bg-transparent text-textSoft hover:text-white hover:border-neonCyan hover:bg-neonCyan/10 font-exo font-bold text-sm transition-colors';
+
 const Header = ({ 
   isZoomedIn, onLogout, currentPeriod, onPeriodChange, 
   onCreatureSearch, onOpenERD, onBackToGlobe, 
@@ -109,17 +113,17 @@ const Header = ({
 
       {/* === THANH HEADER CHÍNH === */}
       {/* Nền kính mờ (glassmorphism), backdrop-blur, viền dưới cyan, shadow phát sáng */}
-      <div className="relative bg-glassBg backdrop-blur-md w-full px-8 py-2.5 flex items-center justify-between border-b border-neonCyan/40 shadow-[0_5px_20px_rgba(0,245,255,0.15)]">
+      <div className="relative bg-glassBg backdrop-blur-md w-full px-3 sm:px-4 xl:px-6 py-2 flex items-center justify-between gap-2 border-b border-neonCyan/40">
         
         {/* === PHẦN TRÁI: LOGO + NÚT QUAY LẠI === */}
-        <div className="flex items-center gap-4 flex-shrink-0">
+        <div className="flex items-center gap-2 xl:gap-3 flex-shrink-0">
           {/* Logo "Evo EXPLORER" với gradient text cyan → xanh lá */}
           <div className="flex items-center gap-2 cursor-pointer">
-            <span className="text-3xl font-orbitron font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-neonCyan to-green-400 drop-shadow-[0_0_10px_rgba(0,245,255,0.8)]">
+            <span className="text-2xl xl:text-3xl font-orbitron font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-neonCyan to-green-400">
               Evo
             </span>
-            {/* Chữ "EXPLORER" ẩn trên mobile (hidden md:inline) */}
-            <span className="text-sm text-textSoft font-exo tracking-widest hidden md:inline">
+            {/* Chữ "EXPLORER" chỉ hiện khi màn hình rộng từ 1440px, để header không bị cắt ở 1366 và 1280 */}
+            <span className="text-sm text-textSoft font-exo tracking-widest hidden min-[1440px]:inline">
               EXPLORER
             </span>
           </div>
@@ -130,19 +134,21 @@ const Header = ({
           {isZoomedIn && (
             <button 
               onClick={onBackToGlobe}  // Gọi callback → App.jsx chuyển viewMode về 'globe'
-              className="bg-sciDark/80 hover:bg-neonCyan/20 backdrop-blur border border-neonCyan/50 text-neonCyan px-4 py-1.5 rounded-lg font-orbitron text-xs sm:text-sm transition-all shadow-[0_0_15px_rgba(0,245,255,0.2)] animate-fade-in-rapid"
+              title="Tàu vũ trụ"
+              className="h-9 px-3 flex items-center gap-1.5 rounded-lg border border-neonCyan/30 bg-transparent text-textSoft hover:text-white hover:border-neonCyan hover:bg-neonCyan/10 font-exo font-bold text-sm transition-colors animate-fade-in-rapid"
             >
-              &#8592; TÀU VŨ TRỤ {/* ← ký tự mũi tên trái */}
+              <span aria-hidden="true">&#8592;</span>
+              <span className="hidden xl:inline">Tàu vũ trụ</span>
             </button>
           )}
         </div>
 
         {/* === PHẦN GIỮA: SLIDER + COMBOBOX + SEARCH === */}
-        <div className="flex-grow flex items-center justify-center gap-6 xl:gap-8 px-4">
+        <div className="flex-grow min-w-0 flex items-center justify-center gap-3 px-1">
           
           {/* === SLIDER TỶ LỆ THỜI GIAN === */}
           {/* Range input HTML5: kéo để chọn mức phân loại thời gian */}
-          <div className="flex items-center gap-4 min-w-[200px] w-[30%]">
+          <div className="hidden xl:flex items-center gap-2 w-44 flex-shrink-0">
             <input 
               type="range"         // Input dạng thanh kéo
               min="1" max="5"      // Giá trị từ 1 đến 5
@@ -154,16 +160,16 @@ const Header = ({
             />
             {/* Hiển thị label tương ứng với giá trị slider */}
             {/* .find() tìm object có value trùng → lấy label */}
-            <div className="text-xs font-exo text-neonPurple font-bold uppercase w-16 text-center">
+            <div className="text-xs font-exo text-neonCyan font-bold w-14 text-center">
               {scales.find(s => s.value === scaleLevel)?.label}
             </div>
           </div>
 
           {/* === COMBOBOX CHỌN KỶ NGUYÊN === */}
           {/* Dropdown select HTML5 — chỉ active khi scaleLevel === 3 (mức "Kỳ") */}
-          <div className="relative min-w-[150px]">
+          <div className="relative hidden sm:block w-32 xl:w-36 flex-shrink-0">
             <select 
-              className="w-full bg-sciDark border border-neonCyan/40 text-sm font-exo text-textSoft rounded-lg px-4 py-2 appearance-none focus:outline-none focus:border-neonCyan focus:shadow-[0_0_12px_rgba(0,245,255,0.4)] cursor-pointer hover:border-neonCyan hover:bg-glassBg transition-all"
+              className="w-full bg-sciDark border border-neonCyan/40 text-sm font-exo text-textSoft rounded-lg pl-3 pr-8 py-2 appearance-none focus:outline-none focus:border-neonCyan focus:shadow-[0_0_12px_rgba(0,245,255,0.4)] cursor-pointer hover:border-neonCyan hover:bg-glassBg transition-all"
               disabled={scaleLevel !== 3}  // Vô hiệu hóa khi không ở mức "Kỳ"
               value={currentPeriod}          // Giá trị đang chọn từ state
               onChange={(e) => onPeriodChange(e.target.value)} // Gọi callback đổi kỷ
@@ -185,7 +191,7 @@ const Header = ({
           </div>
 
           {/* === Ô TÌM KIẾM SINH VẬT VỚI AUTOCOMPLETE === */}
-          <div className="relative flex items-center max-w-[250px] w-full group">
+          <div className="relative hidden md:flex items-center w-40 xl:w-44 group">
             {/* Input tìm kiếm — controlled component */}
             <input 
               type="text" 
@@ -193,11 +199,11 @@ const Header = ({
               value={searchQuery}                           // Giá trị từ state
               onChange={(e) => setSearchQuery(e.target.value)} // Cập nhật khi gõ
               onFocus={() => setShowSuggestions(true)}        // Focus → hiện dropdown
-              className="w-full bg-sciDark/60 border border-neonCyan/30 rounded-l-lg py-2 pl-4 pr-10 text-sm font-exo text-textSoft focus:outline-none focus:border-neonCyan focus:bg-sciDark transition-all"
+              className="w-full min-w-0 bg-sciDark/60 border border-neonCyan/30 rounded-l-lg py-2 pl-3 pr-2 text-sm font-exo text-textSoft focus:outline-none focus:border-neonCyan focus:bg-sciDark transition-all"
             />
             {/* Nút kính lúp — click → chọn kết quả đầu tiên */}
             <button 
-              className="bg-neonCyan/20 hover:bg-neonCyan outline-none border border-neonCyan/80 text-neonCyan hover:text-sciDark rounded-r-lg px-4 py-2 transition-all shadow-[0_0_10px_rgba(0,245,255,0.2)]"
+              className="flex-shrink-0 bg-neonCyan/20 hover:bg-neonCyan outline-none border border-neonCyan/80 text-neonCyan hover:text-sciDark rounded-r-lg px-3 py-2 transition-all"
               onClick={() => {
                 if (filteredCreatures.length > 0) {
                   handleSelectSuggestion(filteredCreatures[0]); // Chọn kết quả đầu tiên
@@ -243,54 +249,63 @@ const Header = ({
         </div>
 
         {/* === PHẦN PHẢI: CÁC NÚT CHỨC NĂNG === */}
+        {/* Cả 4 nút dùng chung 1 kiểu nút phụ viền mảnh, 1 màu nhấn cyan; chữ chỉ hiện từ 1280px, nhỏ hơn thì chỉ còn icon */}
+        <div className="flex items-center gap-1.5 xl:gap-2 flex-shrink-0">
+          {/* NÚT ĐẤU TRƯỜNG (LAN) */}
+          <div
+            className={NAV_BTN}
+            onClick={onOpenLanKahoot}
+            title="Đấu trường Trắc nghiệm Mạng LAN (Kahoot TCP)"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="9" cy="8" r="3.5" />
+              <path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6" />
+              <path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M21.5 20c0-2.9-1.7-5-4.3-5.8" />
+            </svg>
+            <span className="hidden xl:inline">Đấu trường</span>
+          </div>
 
-        {/* NÚT ĐẤU TRƯỜNG KAHOOT MẠNG LAN — màu hồng tím phát sáng */}
-        <div
-          className="flex-shrink-0 cursor-pointer text-fuchsia-300 hover:text-white transition-colors px-3 py-1.5 rounded-md bg-fuchsia-500/15 hover:bg-fuchsia-500/30 border border-fuchsia-400/60 hover:border-fuchsia-300 mr-2 flex items-center justify-center font-orbitron font-bold text-xs sm:text-sm shadow-[0_0_12px_rgba(217,70,239,0.28)]"
-          onClick={onOpenLanKahoot}
-          title="Đấu trường Trắc nghiệm Mạng LAN (Kahoot TCP)"
-        >
-          📡 LAN KAHOOT
-        </div>
+          {/* NÚT QUIZ — mở modal quiz */}
+          <div
+            className={NAV_BTN}
+            onClick={onOpenQuiz}        // Gọi callback → App.jsx set isQuizOpen = true
+            title="Trắc nghiệm Sinh vật"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9.5" />
+              <path d="M9.2 9.3a2.9 2.9 0 0 1 5.6 1c0 1.9-2.8 2.6-2.8 2.6M12 17h.01" />
+            </svg>
+            <span className="hidden xl:inline">Quiz</span>
+          </div>
 
-        {/* NÚT QUIZ — màu xanh lá, mở modal quiz */}
-        <div 
-          className="flex-shrink-0 cursor-pointer text-green-400 hover:text-white transition-colors px-3 py-1.5 rounded-md hover:bg-green-400/20 border border-green-400/50 hover:border-green-400 mr-2 flex items-center justify-center font-orbitron font-bold text-sm shadow-[0_0_10px_rgba(74,222,128,0.2)]"
-          onClick={onOpenQuiz}        // Gọi callback → App.jsx set isQuizOpen = true
-          title="Trắc nghiệm Sinh vật"
-        >
-          QUIZ <span className="ml-1 text-xs">?</span>
-        </div>
+          {/* NÚT CỬA HÀNG — icon giỏ hàng + số điểm (luôn hiện số điểm) */}
+          <div
+            className={NAV_BTN}
+            onClick={onOpenStore}       // Gọi callback → App.jsx set isStoreOpen = true
+            title="Cửa hàng tiến hóa"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
+            </svg>
+            <span className="tabular-nums">{quizPoints}</span>  {/* Hiển thị điểm Tiến Hóa hiện tại */}
+          </div>
 
-        {/* NÚT STORE — màu vàng, hiện icon giỏ hàng + số điểm */}
-        <div 
-          className="flex-shrink-0 cursor-pointer text-yellow-400 hover:text-white transition-colors px-3 py-1.5 rounded-md hover:bg-yellow-400/20 border border-yellow-400/50 hover:border-yellow-400 mr-2 flex items-center justify-center font-orbitron font-bold text-sm shadow-[0_0_10px_rgba(250,204,21,0.2)]"
-          onClick={onOpenStore}       // Gọi callback → App.jsx set isStoreOpen = true
-          title="Cửa hàng tiến hóa"
-        >
-          {/* Icon giỏ hàng SVG */}
-          <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
-          </svg>
-          {quizPoints}  {/* Hiển thị điểm Tiến Hóa hiện tại */}
-        </div>
-
-        {/* NÚT TÚI ĐỒ (INVENTORY) — màu cam */}
-        <div 
-          className="flex-shrink-0 cursor-pointer text-orange-400 hover:text-white transition-colors px-3 py-1.5 rounded-md hover:bg-orange-400/20 border border-orange-400/50 hover:border-orange-400 mr-2 flex items-center justify-center font-orbitron font-bold text-sm shadow-[0_0_10px_rgba(251,146,60,0.2)]"
-          onClick={onOpenInventory}   // Gọi callback → App.jsx set isInventoryOpen = true
-          title="Túi đồ (Inventory)"
-        >
-          {/* Icon hộp 3D SVG */}
-          <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-          </svg>
-          TÚI ĐỒ
+          {/* NÚT TÚI ĐỒ (INVENTORY) */}
+          <div
+            className={NAV_BTN}
+            onClick={onOpenInventory}   // Gọi callback → App.jsx set isInventoryOpen = true
+            title="Túi đồ (Inventory)"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+            </svg>
+            <span className="hidden xl:inline">Túi đồ</span>
+          </div>
         </div>
 
         {/* NÚT ERD — màu tím, chuyển sang trang sơ đồ cơ sở dữ liệu */}
         <div 
-          className="flex-shrink-0 cursor-pointer text-neonPurple hover:text-white transition-colors p-2 rounded-full hover:bg-neonPurple/20 border border-transparent hover:border-neonPurple mr-1"
+          className="hidden sm:block flex-shrink-0 cursor-pointer text-textSoft hover:text-white transition-colors p-1.5 rounded-full hover:bg-neonCyan/10 border border-transparent hover:border-neonCyan/60"
           onClick={onOpenERD}         // Gọi callback → App.jsx set viewMode = 'erd'
           title="Xem sơ đồ ERD"
         >
@@ -303,7 +318,7 @@ const Header = ({
 
         {/* NÚT ĐĂNG XUẤT — icon user, màu cyan */}
         <div 
-          className="flex-shrink-0 cursor-pointer text-neonCyan hover:text-white transition-colors p-2 rounded-full hover:bg-neonCyan/20 border border-transparent hover:border-neonCyan"
+          className="flex-shrink-0 cursor-pointer text-textSoft hover:text-white transition-colors p-1.5 rounded-full hover:bg-neonCyan/10 border border-transparent hover:border-neonCyan/60"
           onClick={onLogout}          // Gọi callback → App.jsx xóa token, set isAuthenticated = false
           title="Đăng xuất"
         >

@@ -96,6 +96,7 @@ function buildExpeditionSnapshot(room) {
     lastAiTelemetry: room.expedition.lastAiTelemetry || null,
     board: room.expedition.board.map((tile, idx) => ({
       tileIndex: tile.tileIndex,
+      creatureId: tile.creatureId, // để giao diện hiện ảnh sinh vật của từng ô
       name: tile.name,
       icon: tile.icon,
       era: tile.era,
@@ -1285,6 +1286,7 @@ function resolveBattleRound(room) {
     room.teams[killWinner].kills += 1;
     room.teams[killWinner].defeatedMonsters.push({
       tileIndex: currentBoss.tileIndex,
+      creatureId: currentBoss.creatureId,
       name: currentBoss.name,
       icon: currentBoss.icon
     });

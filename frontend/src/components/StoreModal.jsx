@@ -106,10 +106,15 @@ const StoreModal = ({
                 >
                   {/* Hình ảnh sinh vật */}
                   <div className="aspect-video relative">
+                    {/* Ảnh render từ model .glb (public/thumbs); chưa có ảnh thì dùng lại ảnh cũ */}
                     <img
-                      src={vip.img}
+                      src={`/thumbs/${vip.id}.png`}
                       alt={vip.name}
-                      className={`w-full h-full object-cover transition-all duration-500 ${
+                      onError={(e) => {
+                        e.currentTarget.onerror = null;
+                        e.currentTarget.src = vip.img;
+                      }}
+                      className={`w-full h-full object-contain scale-110 transition-all duration-500 ${
                         isUnlocked ? 'grayscale-0' : 'opacity-50 grayscale group-hover:grayscale-0'
                       }`}
                     />

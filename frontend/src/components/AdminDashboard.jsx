@@ -316,7 +316,7 @@ const AdminDashboard = ({ onClose }) => {
                       <div className="grid grid-cols-3 gap-2 text-xs">
                         {/* Số lượng thực thể, VIP và kỷ nguyên đếm trực tiếp từ dữ liệu hệ thống */}
                         {[
-                          { label: 'Tổng sinh vật', val: TOTAL_SYSTEM_ENTITIES },
+                          { label: 'Tổng thực thể', val: TOTAL_SYSTEM_ENTITIES },
                           { label: 'Sinh vật VIP', val: TOTAL_VIP_ENTITIES },
                           { label: 'Kỷ nguyên', val: TOTAL_GEOLOGICAL_ERAS },
                         ].map((item, i) => (
@@ -335,7 +335,7 @@ const AdminDashboard = ({ onClose }) => {
                         {[
                           { label: 'Chế độ Quiz', val: '5' },
                           { label: 'Mức độ khó', val: '3' },
-                          { label: 'Vật phẩm VIP', val: '6' },
+                          { label: 'Vật phẩm VIP', val: TOTAL_VIP_ENTITIES },
                         ].map((item, i) => (
                           <div key={i} className="bg-black/40 rounded-lg p-3 text-center">
                             <p className="text-gray-500">{item.label}</p>

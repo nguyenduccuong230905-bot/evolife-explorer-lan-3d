@@ -114,6 +114,16 @@ const ARENA_COLORS = {
   WATER: '#94a3b8' // Giọt nước màu xám xanh nhạt cho Spino & Marine Special (mục 4)
 };
 
+// Phụ đề bình luận viên A.I (P6): thời gian hiện, thời gian chờ dự phòng, màu viền theo không khí
+const COMMENTARY_SHOW_MS = 5000;
+const COMMENTARY_FALLBACK_MS = 6000;
+const commentaryBorderHex = (c) => {
+  if (!c) return ARENA_COLORS.BOSS;
+  if (c.mood === 'hype') return c.leader === 'B' ? ARENA_COLORS.B : c.leader === 'A' ? ARENA_COLORS.A : ARENA_COLORS.BOSS;
+  if (c.mood === 'funny') return '#9ca3af';
+  return ARENA_COLORS.BOSS; // tense
+};
+
 // Đường cong chuyển động (combat-feel mục 2)
 const easeInOutQuad = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 const easeInQuad = (t) => t * t;
@@ -437,6 +447,7 @@ const LanBattleArena3D = ({
   winnerTeam = null,
   isForfeit = false,
   aiOverlay = null,
+  commentary = null,
   heightClass = 'h-[320px] md:h-[370px]',
   timeScale = 1,
   showPhaseDebug = false
@@ -456,6 +467,10 @@ const LanBattleArena3D = ({
   const [phaseDebugLabel, setPhaseDebugLabel] = useState('idle · 1×');
   // Vòng hiệp đã chiếu xong chuỗi đòn (để ô Bộ não A.I chỉ hiện đúng/sai và thưởng/phạt sau khi đánh xong)
   const [sequenceDoneKey, setSequenceDoneKey] = useState(null);
+  // Phụ đề bình luận viên A.I (P6): hiện khi chiếu xong chuỗi đòn của đúng hiệp đó, giữ 5 giây rồi mờ dần
+  const [subtitle, setSubtitle] = useState(null);
+  const [subtitleOn, setSubtitleOn] = useState(false);
+  const shownCommentaryKeyRef = useRef(null);
 
   useEffect(() => {
     timeScaleRef.current = timeScale;
@@ -467,6 +482,28 @@ const LanBattleArena3D = ({
   useEffect(() => {
     showPhaseDebugRef.current = showPhaseDebug;
   }, [showPhaseDebug]);
+
+  useEffect(() => {
+    if (!commentary || shownCommentaryKeyRef.current === commentary.key) return undefined;
+    // Hiện ngay khi đã chiếu xong chuỗi đòn của đúng hiệp này; máy yếu chưa chiếu xong thì
+    // vẫn hiện sau vài giây kể từ lúc nhận câu (dự phòng)
+    const ready = sequenceDoneKey != null && sequenceDoneKey === commentary.roundNumber;
+    const timer = setTimeout(
+      () => {
+        shownCommentaryKeyRef.current = commentary.key;
+        setSubtitle(commentary);
+        setSubtitleOn(true);
+      },
+      ready ? 0 : COMMENTARY_FALLBACK_MS
+    );
+    return () => clearTimeout(timer);
+  }, [commentary, sequenceDoneKey]);
+
+  useEffect(() => {
+    if (!subtitleOn) return undefined;
+    const timer = setTimeout(() => setSubtitleOn(false), COMMENTARY_SHOW_MS);
+    return () => clearTimeout(timer);
+  }, [subtitleOn, subtitle]);
 
   useEffect(() => {
     const container = mountRef.current;
@@ -6609,6 +6646,36 @@ const LanBattleArena3D = ({
             <span className="font-exo font-semibold text-xs md:text-sm text-[#e7e5e4] tracking-wide whitespace-nowrap">
               {marchBanner.text}
             </span>
+          </div>
+        </div>
+      )}
+
+      {/* Phụ đề bình luận viên A.I (P6): giữa mép dưới, 1-2 dòng, không âm thanh.
+          commentary = null (giáo viên tắt, hoặc sang trận mới) thì ẩn ngay */}
+      {subtitle && commentary && !winnerTeam && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-commentary={subtitleOn ? 'on' : 'off'}
+          data-commentary-mood={subtitle.mood}
+          data-commentary-source={subtitle.source}
+          className={`absolute inset-x-0 bottom-9 z-30 flex justify-center px-4 md:px-10 pointer-events-none transition-all duration-500 ${
+            subtitleOn ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'
+          }`}
+        >
+          <div
+            style={{ borderColor: commentaryBorderHex(subtitle) }}
+            className="max-w-[min(94%,60rem)] px-4 py-1.5 rounded-xl bg-black/60 border-2 backdrop-blur-sm text-center"
+          >
+            <div
+              style={{ color: commentaryBorderHex(subtitle) }}
+              className="font-exo font-semibold text-[11px] md:text-xs tracking-wide"
+            >
+              Bình luận viên A.I
+            </div>
+            <p className="font-exo font-semibold text-[17px] md:text-[24px] leading-snug text-[#f5f5f4] line-clamp-2">
+              {subtitle.text}
+            </p>
           </div>
         </div>
       )}

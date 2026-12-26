@@ -315,58 +315,52 @@ function resolveRoundRules(input) {
 
 // ============================================================================
 // PHẦN THƯỞNG (REWARD) CHO Q-LEARNING SAU 1 HIỆP + LÝ DO BẰNG LỜI
-//   Bật khiên: chặn trúng Tuyệt kỹ +16 (cộng 0.3 × sát thương chặn), chặn đòn thường +5, hụt −8
-//   Tuyệt kỹ boss: bị đỡ quá 22 sát thương −6, trúng thì +8 (cộng 0.35 × sát thương gây ra)
-//   Đánh thường: 0.25 × sát thương gây ra − 0.1 × sát thương phải nhận
-//   Hạ gục được 1 đội: +12
+// Cùng một công thức cho mọi nước đi của boss:
+//   + 0,35 × sát thương boss gây ra cho hai đội (đòn đánh và phản đòn)
+//   − 0,25 × sát thương boss phải nhận
+//   + 12 nếu hạ gục được một đội
+//   Riêng bật khiên: +10 nếu đúng lúc có đội tung tuyệt kỹ, −6 nếu không chặn được đòn nào
 // ============================================================================
+const REWARD = {
+  dealt: 0.35,
+  taken: 0.25,
+  knockdown: 12,
+  shieldCatchSpecial: 10,
+  shieldWhiff: -6
+};
+
 function computeBossReward({ bossAction, evalA, evalB, resA, resB, totalDamageOnBoss }) {
-  let value = 0;
-  let reason = '';
+  // Sát thương boss gây ra = sát thương 2 đội nhận, trừ phần tự phản phệ của xúc xắc
+  const dealt = resA.damageTaken - resA.selfBacklash + (resB.damageTaken - resB.selfBacklash);
+  const taken = totalDamageOnBoss;
+  let value = REWARD.dealt * dealt - REWARD.taken * taken;
+  const notes = [];
 
   if (bossAction === 'FORTIFY_GUARD') {
     const blockedTotal = evalA.blockedByBoss + evalB.blockedByBoss;
     const caughtSpecial = evalA.moveCategory === 'SPECIAL' || evalB.moveCategory === 'SPECIAL';
     if (caughtSpecial) {
-      value = 16 + blockedTotal * 0.3;
-      const counterTotal =
-        (evalA.moveCategory !== 'DEFEND' ? evalA.counterFromBoss : 0) +
-        (evalB.moveCategory !== 'DEFEND' ? evalB.counterFromBoss : 0);
-      reason =
-        blockedTotal > 0
-          ? `bật khiên đúng lúc tuyệt kỹ, đỡ ${blockedTotal} sát thương`
-          : `bật khiên đúng lúc tuyệt kỹ${counterTotal > 0 ? `, phản đòn ${counterTotal}` : ''}`;
-    } else if (blockedTotal > 0) {
-      value = 5;
-      reason = `chặn được ${blockedTotal} sát thương đòn thường`;
+      value += REWARD.shieldCatchSpecial;
+      notes.push('bật khiên đúng lúc tuyệt kỹ');
+    } else if (blockedTotal === 0) {
+      value += REWARD.shieldWhiff;
+      notes.push('bật khiên hụt');
     } else {
-      value = -8;
-      reason = 'bật khiên nhưng không chặn được gì';
+      notes.push('bật khiên');
     }
   } else if (bossAction === 'BOSS_SPECIAL') {
-    const dealtTotal = resA.damageTaken + resB.damageTaken;
-    const gotBlocked = resA.blocked + resB.blocked > 22;
-    if (gotBlocked) {
-      value = -6;
-      reason = `tuyệt kỹ bị 2 đội thủ đỡ ${resA.blocked + resB.blocked} sát thương`;
-    } else {
-      value = 8 + dealtTotal * 0.35;
-      reason = `tuyệt kỹ trúng, gây ${dealtTotal} sát thương`;
-    }
+    notes.push('tung tuyệt kỹ');
   } else {
-    const dealt = resA.damageTaken + resB.damageTaken;
-    value = dealt * 0.25 - totalDamageOnBoss * 0.1;
-    reason = `đánh thường gây ${dealt}, nhận ${totalDamageOnBoss} sát thương`;
+    notes.push('đánh thường');
   }
 
   const knocked = [resA.knockedDownRecovered ? 'A' : null, resB.knockedDownRecovered ? 'B' : null].filter(
     Boolean
   );
-  if (knocked.length) {
-    value += 12;
-    reason += `, hạ gục Phe ${knocked.join(' và Phe ')}`;
-  }
+  if (knocked.length) value += REWARD.knockdown;
 
+  let reason = `${notes.join(', ')}: gây ${dealt}, nhận ${taken} sát thương`;
+  if (knocked.length) reason += `, hạ gục Phe ${knocked.join(' và Phe ')}`;
   return { value, reason };
 }
 
@@ -380,5 +374,6 @@ module.exports = {
   computeQuestionApGain,
   rollThreeGamblingDice,
   resolveRoundRules,
-  computeBossReward
+  computeBossReward,
+  REWARD
 };

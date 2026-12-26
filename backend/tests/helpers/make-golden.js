@@ -19,7 +19,7 @@ const scenarios = makeScenarios(COUNT, SEED);
 const outputs = scenarios.map((s) => runScenario(server, s));
 
 const golden = {
-  note: 'Kết quả mốc của resolveBattleRound trước khi tách luật ra battleRules.js',
+  note: 'Kết quả mốc của resolveBattleRound ghi bằng mã TRƯỚC khi tách luật ra battleRules.js (commit P4 d77b76a)',
   seed: SEED,
   count: COUNT,
   hashes: outputs.map(hashOutput),

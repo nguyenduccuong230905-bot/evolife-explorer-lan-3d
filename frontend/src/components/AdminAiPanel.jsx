@@ -269,13 +269,25 @@ const AdminAiPanel = ({ headers }) => {
 
   const compareRows = evalR && evalL
     ? [
+        ['Chặn trúng tuyệt kỹ của người chơi', fmtPct(evalR.blockRate), fmtPct(evalL.blockRate)],
         ['Phần thưởng trung bình mỗi hiệp', fmt1(evalR.avgReward), fmt1(evalL.avgReward)],
         ['Sát thương boss gây ra mỗi hiệp', fmt1(evalR.bossDamagePerRound), fmt1(evalL.bossDamagePerRound)],
         ['Số lần hạ gục 1 đội / 100 hiệp', fmt1(evalR.knockdownsPer100Rounds), fmt1(evalL.knockdownsPer100Rounds)],
-        ['Chặn trúng tuyệt kỹ của người chơi', fmtPct(evalR.blockRate), fmtPct(evalL.blockRate)],
         ['Sát thương boss phải nhận mỗi hiệp', fmt1(evalR.bossDamageTakenPerRound), fmt1(evalL.bossDamageTakenPerRound)]
       ]
     : [];
+
+  // Lời giải thích dưới bảng so sánh: lấy số từ kết quả đánh giá, chỉ nói điều số liệu cho thấy
+  const takenAlmostSame =
+    evalR && evalL && Math.abs(evalL.bossDamageTakenPerRound - evalR.bossDamageTakenPerRound) <= 0.1 * evalR.bossDamageTakenPerRound;
+  const compareNote =
+    evalR && evalL
+      ? `Boss đã học bật khiên trúng ${fmtPct(evalL.blockRate)} số hiệp người chơi tung tuyệt kỹ (đánh bừa: ${fmtPct(evalR.blockRate)})` +
+        (evalL.avgReward > evalR.avgReward ? ' và được thưởng trung bình cao hơn.' : '.') +
+        (takenAlmostSame
+          ? ' Sát thương phải nhận gần như không đổi: boss thủ nhiều nên hai đội ít bị ép phải phòng thủ, chuyển sang tấn công và gieo xúc xắc nhiều hơn (xúc xắc có thể xuyên thủng khiên).'
+          : '')
+      : '';
 
   const habitTotal = HABIT_CONTEXTS.reduce(
     (sum, [key]) => sum + MOVE_ORDER.reduce((s, m) => s + (habits[key]?.[m] || 0), 0),
@@ -346,7 +358,7 @@ const AdminAiPanel = ({ headers }) => {
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
         <Card
           title={`Boss đánh bừa và boss đã học (mỗi bên ${fmtInt(evaluation?.evalRounds || 0)} hiệp)`}
-          note="Boss đã học được thưởng gấp đôi và hạ gục đội nhiều hơn. Đổi lại, nó chấp nhận nhận đòn nhiều hơn một chút, vì nó tự học được rằng tung tuyệt kỹ đúng lúc có lợi hơn chỉ đứng thủ."
+          note={compareNote}
         >
           {compareRows.length > 0 ? (
             <table className="w-full text-xs font-exo">

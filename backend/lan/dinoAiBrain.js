@@ -65,7 +65,11 @@ const round1 = (x) => Math.round(x * 10) / 10;
 const round2 = (x) => Math.round(x * 100) / 100;
 const round3 = (x) => Math.round(x * 1000) / 1000;
 const pct = (x) => `${Math.round(x * 100)}%`;
-const viNum1 = (x) => round1(x).toFixed(1).replace('.', ','); // 47.0 -> "47,0"
+// 47 -> "47,0"; -10.62 -> "−10,6" (dấu trừ in, dễ đọc trên màn chiếu)
+const viNum1 = (x) => {
+  const v = round1(x);
+  return (v < 0 ? '−' : '') + Math.abs(v).toFixed(1).replace('.', ',');
+};
 
 function describeStateKey(stateKey) {
   return String(stateKey)

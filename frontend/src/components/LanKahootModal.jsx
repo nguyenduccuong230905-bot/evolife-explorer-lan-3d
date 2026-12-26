@@ -132,6 +132,10 @@ const LanKahootModal = ({
   });
   const [battleResult, setBattleResult] = useState(null);
   const [finishSummary, setFinishSummary] = useState(null);
+  // Bình luận viên A.I (P6): câu phụ đề mới nhất và nút bật/tắt ở sảnh chờ (chỉ màn hình giáo viên)
+  const [commentary, setCommentary] = useState(null);
+  const [commentatorOn, setCommentatorOn] = useState(true);
+  const [commentatorMode, setCommentatorMode] = useState('mau');
 
   const wsRef = useRef(null);
   const countdownRef = useRef(null);
@@ -211,6 +215,7 @@ const LanKahootModal = ({
     setVerifiedRoomInfo(null);
     setFinishSummary(null);
     setBattleResult(null);
+    setCommentary(null);
     setExpedition(null);
     setAiPreview(null);
     setIsPaused(false);
@@ -281,6 +286,8 @@ const LanKahootModal = ({
           if (msg.myNickname) setNickname(msg.myNickname);
           if (msg.myAvatar) setSelectedAvatar(msg.myAvatar);
           setIsPaused(Boolean(msg.isPaused));
+          if (typeof msg.commentatorEnabled === 'boolean') setCommentatorOn(msg.commentatorEnabled);
+          if (msg.commentatorMode) setCommentatorMode(msg.commentatorMode);
         } else if (msg.type === 'TEAM_SWITCHED') {
           setMyTeam(msg.team);
           setInfoMsg(`Đã chuyển sang Phe ${msg.team}!`);
@@ -298,6 +305,7 @@ const LanKahootModal = ({
           if (msg.expedition) setExpedition(msg.expedition);
           setTimeLeft(msg.durationSec || 20);
           setBattleResult(null);
+          setCommentary(null);
           setFinishSummary(null);
           setInfoMsg('');
           setErrorMsg('');
@@ -380,6 +388,9 @@ const LanKahootModal = ({
               evolifeSfx.shield();
             }
           }
+        } else if (msg.type === 'COMMENTARY_READY') {
+          // Máy chủ chỉ gửi cho màn hình giáo viên; đấu trường hiện câu này khi chiếu xong chuỗi đòn
+          setCommentary({ ...msg, key: `${msg.roundNumber}_${Date.now()}` });
         } else if (msg.type === 'GAME_PAUSED') {
           setIsPaused(true);
           setTimeLeft(msg.remainingSec || timeLeft);
@@ -520,6 +531,15 @@ const LanKahootModal = ({
     evolifeSfx.click();
     if (wsRef.current?.readyState === 1) {
       wsRef.current.send(JSON.stringify({ type: 'HOST_ADD_BOT', team }));
+    }
+  };
+
+  const handleToggleCommentator = () => {
+    evolifeSfx.click();
+    const next = !commentatorOn;
+    setCommentatorOn(next);
+    if (wsRef.current?.readyState === 1) {
+      wsRef.current.send(JSON.stringify({ type: 'HOST_SET_COMMENTATOR', enabled: next }));
     }
   };
 
@@ -1378,6 +1398,36 @@ const LanKahootModal = ({
                   >
                     + Bot Phe B
                   </button>
+                  {/* Bình luận viên A.I (P6): 1 câu phụ đề sau mỗi hiệp trên màn chiếu, không có giọng đọc */}
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={commentatorOn}
+                    data-commentator-toggle={commentatorOn ? 'on' : 'off'}
+                    onClick={handleToggleCommentator}
+                    title={
+                      commentatorMode === 'gemini'
+                        ? 'Máy chủ viết câu bình luận bằng Gemini; lỗi mạng thì dùng câu mẫu có sẵn'
+                        : 'Máy chủ chưa có khóa Gemini nên dùng câu mẫu có sẵn'
+                    }
+                    className="flex items-center gap-2 px-3 py-1 rounded-xl bg-slate-800/80 hover:bg-slate-700 border border-slate-600 text-xs font-exo font-bold text-white"
+                  >
+                    <span
+                      className={`relative inline-block w-8 h-4 rounded-full transition-colors ${
+                        commentatorOn ? 'bg-neonCyan' : 'bg-slate-600'
+                      }`}
+                    >
+                      <span
+                        className={`absolute top-0.5 w-3 h-3 rounded-full bg-white transition-all ${
+                          commentatorOn ? 'left-[1.125rem]' : 'left-0.5'
+                        }`}
+                      />
+                    </span>
+                    Bình luận viên A.I
+                    <span className="font-normal text-gray-400">
+                      {!commentatorOn ? '· tắt' : commentatorMode === 'gemini' ? '· Gemini' : '· câu mẫu'}
+                    </span>
+                  </button>
                 </div>
 
                 <button
@@ -1695,6 +1745,7 @@ const LanKahootModal = ({
                 winnerTeam={stage === 'finished' ? finishSummary?.winnerTeam : null}
                 isForfeit={stage === 'finished' ? Boolean(finishSummary?.forfeit) : false}
                 aiOverlay={aiOverlayData}
+                commentary={commentatorOn ? commentary : null}
                 heightClass="h-full"
               />
             </Suspense>

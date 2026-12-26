@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --test tests/battleRound.test.js tests/dinoAiBrain.test.js",
+    "test": "node --test tests/battleRound.test.js tests/dinoAiBrain.test.js tests/reward.test.js tests/aiCommentator.test.js",
     "train-ai": "node scripts/train-boss-ai.mjs"
   },
   "keywords": [],

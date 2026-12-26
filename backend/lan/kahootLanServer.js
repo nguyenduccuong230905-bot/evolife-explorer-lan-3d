@@ -41,6 +41,8 @@ const {
   computeQuestionApGain,
   resolveRoundRules
 } = require('./battleRules');
+// Bình luận viên A.I (P6): 1 câu phụ đề sau mỗi hiệp, viết bằng Gemini ở máy chủ, có câu mẫu dự phòng
+const { buildRoundSummary, generateCommentary, isGeminiConfigured } = require('./aiCommentator');
 
 const rooms = new Map(); // Key: pin (6 chữ số) -> Room Object trên RAM
 
@@ -227,7 +229,14 @@ function buildLobbyPayload(room, viewerTeam = null, isHost = false) {
       A: formatTeam('A'),
       B: formatTeam('B')
     },
-    players
+    players,
+    // Chỉ màn hình giáo viên cần biết: bình luận viên bật/tắt, đang dùng Gemini hay câu mẫu
+    ...(isHost
+      ? {
+          commentatorEnabled: room.commentatorEnabled === true,
+          commentatorMode: isGeminiConfigured() ? 'gemini' : 'mau'
+        }
+      : {})
   };
 }
 
@@ -875,6 +884,12 @@ function revealCurrentQuestion(room) {
     A: statA.correct > 0,
     B: statB.correct > 0
   };
+  // Số liệu câu hỏi của hiệp này cho bình luận viên A.I (chỉ số đếm cấp đội, không tên học sinh)
+  room.lastRevealStats = {
+    A: { correct: statA.correct, total: statA.totalPlayers },
+    B: { correct: statB.correct, total: statB.totalPlayers },
+    faster: roundWinnerTeam
+  };
 
   broadcastRoomLobby(room);
 
@@ -1153,6 +1168,33 @@ function startActionVoting(room) {
   schedulePhaseTimer(room, ACTION_VOTE_SECONDS, () => resolveBattleRound(room));
 }
 
+// Gửi câu bình luận cho màn hình giáo viên khi có (Gemini ≤ 4 giây, không thì câu mẫu).
+// Chỉ gửi cho host: điện thoại học sinh không cần phụ đề. Lỗi ở đây không bao giờ làm hỏng trận đấu.
+function queueRoundCommentary(room, ctx) {
+  if (!room || room.commentatorEnabled !== true || !room.hostWs) return;
+  let summary;
+  try {
+    summary = buildRoundSummary(ctx);
+  } catch (err) {
+    console.warn('[Bình luận viên A.I] Không tóm tắt được hiệp:', err.message);
+    return;
+  }
+  if (!room.commentatorState) room.commentatorState = {};
+  generateCommentary(summary, { state: room.commentatorState })
+    .then((c) => {
+      if (rooms.get(room.pin) !== room || room.commentatorEnabled !== true) return;
+      sendJson(room.hostWs, {
+        type: 'COMMENTARY_READY',
+        roundNumber: ctx.roundNumber,
+        text: c.text,
+        mood: c.mood,
+        leader: c.leader,
+        source: c.source
+      });
+    })
+    .catch(() => {});
+}
+
 function resolveBattleRound(room) {
   if (!room || room.state !== 'action_vote') return;
   clearRoomTimers(room);
@@ -1349,6 +1391,24 @@ function resolveBattleRound(room) {
     }
   }
 
+  // 6. BÌNH LUẬN VIÊN A.I (P6): viết 1 câu phụ đề cho màn chiếu, chạy song song, không chặn trận đấu
+  queueRoundCommentary(room, {
+    roundNumber: room.currentIndex + 1,
+    totalRounds: room.questions.length,
+    teams: room.teams,
+    creatureNames: { A: creatureA.tenDaiDien, B: creatureB.tenDaiDien },
+    quiz: room.lastRevealStats,
+    evals: { A: evalA, B: evalB },
+    results: { A: resA, B: resB },
+    boss: bossBeforeSnapshot,
+    bossAction: bossDecision.action,
+    bossReason: bossDecision.reasoning,
+    bossHpAfter: bossDefeated ? 0 : currentBoss.currentHp,
+    bossDefeated,
+    killWinner,
+    totalDamageOnBoss
+  });
+
   schedulePhaseTimer(room, animSec, () => {
     if (isMatchOver) {
       finishMatch(room);
@@ -1542,7 +1602,11 @@ function attachKahootLanServer(httpServer, expressApp) {
           creatureVotes: new Map(),
           currentAnswers: new Map(),
           skillVotes: new Map(),
-          questionStartedAt: 0
+          questionStartedAt: 0,
+          // Bình luận viên A.I (P6): mặc định bật, giáo viên tắt được ở sảnh chờ
+          commentatorEnabled: true,
+          commentatorState: {},
+          lastRevealStats: null
         };
 
         rooms.set(pin, room);
@@ -1734,6 +1798,14 @@ function attachKahootLanServer(httpServer, expressApp) {
           totalTimeMs: 0,
           history: []
         });
+        broadcastRoomLobby(room);
+      }
+
+      else if (msg.type === 'HOST_SET_COMMENTATOR') {
+        // Bật/tắt bình luận viên A.I (phụ đề trên màn chiếu)
+        const room = rooms.get(ws.meta.pin);
+        if (!room || ws.meta.role !== 'host') return;
+        room.commentatorEnabled = Boolean(msg.enabled);
         broadcastRoomLobby(room);
       }
 
@@ -1966,5 +2038,5 @@ module.exports = {
   filterQuestionsByTopic,
   selectQuestionsByTopic,
   // Chỉ dùng cho test tự động (backend/tests): chạy thử 1 hiệp với phòng giả
-  __test__: { resolveBattleRound }
+  __test__: { resolveBattleRound, rooms }
 };

@@ -251,7 +251,8 @@ function runScenario(server, scenario) {
           teamB: pickTeamResult(battle.teamB)
         }
       : null,
-    learned: fakeBrain.learned.map((l) => ({ moves: l.moves, reward: l.reward })),
+    // Phần thưởng cho AI cố ý đổi ở bản sau (xem tests/reward.test.js), nên chỉ so nước đi
+    learned: fakeBrain.learned.map((l) => ({ moves: l.moves })),
     chooseArgs: fakeBrain.calls.map((c) => ({
       tile: c.tile,
       infoA: { hp: c.infoA.hp, ap: c.infoA.ap, canAffordSpecial: c.infoA.canAffordSpecial },
@@ -285,6 +286,7 @@ module.exports = {
   mulberry32,
   loadServerForTest,
   makeScenarios,
+  buildRoom,
   runScenario,
   hashOutput
 };
